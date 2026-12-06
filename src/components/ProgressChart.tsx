@@ -63,6 +63,7 @@ export const ProgressChart = ({ data }: { data: ChartPoint[] }) => {
             dot={{ r: 3 }} 
             activeDot={{ r: 5 }}
             connectNulls
+            isAnimationActive={false}
           />
           <Line 
             name={t('bench_press', 'Bench')} 
@@ -72,6 +73,7 @@ export const ProgressChart = ({ data }: { data: ChartPoint[] }) => {
             strokeWidth={2} 
             dot={{ r: 3 }} 
             connectNulls
+            isAnimationActive={false}
           />
           <Line 
             name={t('squat', 'Squat')} 
@@ -81,6 +83,7 @@ export const ProgressChart = ({ data }: { data: ChartPoint[] }) => {
              strokeWidth={2} 
             dot={{ r: 3 }} 
             connectNulls
+            isAnimationActive={false}
           />
           <Line 
             name={t('deadlift', 'Deadlift')} 
@@ -90,6 +93,7 @@ export const ProgressChart = ({ data }: { data: ChartPoint[] }) => {
             strokeWidth={2} 
             dot={{ r: 3 }} 
             connectNulls
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>

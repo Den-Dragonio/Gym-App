@@ -4,10 +4,14 @@ import {
   signOut as firebaseSignOut,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  deleteUser
+  deleteUser,
+  updateEmail,
+  reauthenticateWithCredential,
+  EmailAuthProvider
 } from 'firebase/auth';
-import { auth } from '../firebase/config';
-import { createUserDocument, getUserDocument, deleteAllUserData } from '../firebase/db';
+import { collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { auth, db } from '../firebase/config';
+import { createUserDocument, getUserDocument, updateUserProfile, deleteAllUserData } from '../firebase/db';
 
 export interface AppUser {
   uid: string;
@@ -46,6 +50,8 @@ interface AuthContextType {
   logout: () => Promise<void>;
   login: (username: string, pass: string) => Promise<void>;
   register: (username: string, pass: string) => Promise<void>;
+  changeUsername: (newUsername: string, currentPassword?: string) => Promise<void>;
+  checkUsernameAvailable: (username: string) => Promise<boolean>;
   deleteAccount: () => Promise<void>;
 }
 
@@ -111,6 +117,69 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
+  const checkUsernameAvailable = async (username: string): Promise<boolean> => {
+    const clean = username.trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,30}$/.test(clean)) return false;
+    if (clean === currentUser?.username) return false;
+    const q = query(
+      collection(db, 'users'),
+      where('username', '==', clean),
+      limit(1)
+    );
+    const snap = await getDocs(q);
+    return snap.empty || snap.docs.every((d) => d.id === auth.currentUser?.uid);
+  };
+
+  const changeUsername = async (newUsername: string, currentPassword?: string) => {
+    if (!auth.currentUser) throw new Error('NOT_AUTHENTICATED');
+    const clean = newUsername.trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,30}$/.test(clean)) {
+      throw new Error('INVALID_USERNAME');
+    }
+    if (clean === currentUser?.username) {
+      throw new Error('SAME_USERNAME');
+    }
+
+    const available = await checkUsernameAvailable(clean);
+    if (!available) {
+      throw new Error('USERNAME_TAKEN');
+    }
+
+    if (currentPassword && auth.currentUser.email) {
+      try {
+        const cred = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
+        await reauthenticateWithCredential(auth.currentUser, cred);
+      } catch (error: any) {
+        if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+          throw new Error('WRONG_PASSWORD');
+        }
+        throw error;
+      }
+    }
+
+    const nextProxyEmail = `${clean}${PROXY_DOMAIN}`;
+    try {
+      await updateEmail(auth.currentUser, nextProxyEmail);
+    } catch (error: any) {
+      if (error.code === 'auth/requires-recent-login') {
+        throw new Error('REAUTH_REQUIRED');
+      }
+      if (error.code === 'auth/email-already-in-use') {
+        throw new Error('USERNAME_TAKEN');
+      }
+      if (error.code === 'auth/operation-not-allowed') {
+        throw new Error('EMAIL_UPDATE_DISABLED');
+      }
+      if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+        throw new Error('WRONG_PASSWORD');
+      }
+      throw error;
+    }
+
+    await updateUserProfile(auth.currentUser.uid, { username: clean });
+    setCurrentUser((prev) => (prev ? { ...prev, username: clean } : null));
+  };
+
   const deleteAccount = async () => {
       if (!auth.currentUser) return;
       const uid = auth.currentUser.uid;
@@ -130,7 +199,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ currentUser, loading, logout, login, register, deleteAccount }}>
+    <AuthContext.Provider value={{ currentUser, loading, logout, login, register, changeUsername, checkUsernameAvailable, deleteAccount }}>
       {!loading && children}
     </AuthContext.Provider>
   );

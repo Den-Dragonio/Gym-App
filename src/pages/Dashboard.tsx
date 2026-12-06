@@ -1,94 +1,103 @@
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { CalendarWidget } from '../components/CalendarWidget';
 import { useTranslation } from 'react-i18next';
 import { Flame, Target } from 'lucide-react';
 import { format } from 'date-fns';
+import { enUS, ru } from 'date-fns/locale';
 import { WorkoutForm } from '../components/WorkoutForm';
 import { WorkoutSummary } from '../components/WorkoutSummary';
 import { useAuth } from '../contexts/AuthContext';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { useWorkouts } from '../contexts/WorkoutsContext';
 import { deleteWorkout } from '../firebase/db';
+import { resolveWorkoutTimes } from '../utils/timeUtils';
+
+const toSafeDate = (val: unknown): Date | null => {
+  if (!val) return null;
+  const d = new Date(val as string);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
 
 export const Dashboard = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const dateLocale = i18n.language === 'ru' ? ru : enUS;
   const { currentUser } = useAuth();
+  const { workouts: allWorkouts, refreshWorkouts } = useWorkouts();
   const [selectedDate, setSelectedDate] = useState(new Date());
   
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
   const [activeWorkout, setActiveWorkout] = useState<any>(null);
-  const [allWorkouts, setAllWorkouts] = useState<any[]>([]);
 
-  const fetchMonthWorkouts = async () => {
-    if (!currentUser?.uid) return;
-    const q = query(collection(db, 'workouts'), where('userId', '==', currentUser.uid));
-    try {
-        const snap = await getDocs(q);
-        const fetched = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        setAllWorkouts(fetched);
-    } catch (e) {
-        console.error(e);
-    }
-  };
+  const { dailyStreak, planStreak, completedDays } = useMemo(() => {
+    let dStreak = 0;
+    let pStreak = 0;
 
-  useEffect(() => {
-    fetchMonthWorkouts();
-  }, [currentUser, isFormOpen]);
-
-  // Streak Aggregation
-  let dailyStreak = 0;
-  let planStreak = 0;
-
-  if (allWorkouts.length > 0) {
-      const workoutDates = [...new Set(allWorkouts.map((w: any) => new Date(w.date).toISOString().split('T')[0]))].sort().reverse();
+    if (allWorkouts.length > 0) {
+      const workoutDates = [...new Set(
+        allWorkouts
+          .map((w) => toSafeDate(w.date))
+          .filter((d): d is Date => d !== null)
+          .map((d) => d.toISOString().split('T')[0])
+      )].sort().reverse();
       
       const today = new Date().toISOString().split('T')[0];
       const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
       
       if (workoutDates.includes(today) || workoutDates.includes(yesterday)) {
-         let checkDate = workoutDates.includes(today) ? today : yesterday;
-         let dateIndex = workoutDates.indexOf(checkDate);
+         const checkDate = workoutDates.includes(today) ? today : yesterday;
+         const dateIndex = workoutDates.indexOf(checkDate);
          
-         dailyStreak = 1;
+         dStreak = 1;
          for (let i = dateIndex; i < workoutDates.length - 1; i++) {
             const current = new Date(workoutDates[i] as string);
             const prev = new Date(workoutDates[i+1] as string);
             const diff = (current.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24);
-            if (diff === 1) dailyStreak++;
+            if (diff === 1) dStreak++;
             else break;
          }
       }
 
-      const daysPlan = currentUser?.daysPlan || [];
-      if (daysPlan.length > 0) {
+      const daysPlan = Array.isArray(currentUser?.daysPlan) ? currentUser.daysPlan : [];
+      if (daysPlan.length > 0 && workoutDates.length > 0) {
           const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-          let currentCheck = new Date();
+          const currentCheck = new Date();
+          const oldestMs = new Date(workoutDates[workoutDates.length - 1]).getTime();
           let missedPlanDay = false;
-          while (!missedPlanDay) {
+          let safety = 0;
+          while (!missedPlanDay && safety < 1500) {
+              safety++;
               const dayName = dayNames[currentCheck.getDay()];
               const dateKey = currentCheck.toISOString().split('T')[0];
               if (daysPlan.includes(dayName)) {
                   if (workoutDates.includes(dateKey)) {
-                      planStreak++;
+                      pStreak++;
                   } else if (dateKey !== today) {
                       missedPlanDay = true;
                   }
               }
               if (missedPlanDay) break;
               currentCheck.setDate(currentCheck.getDate() - 1);
-              if (planStreak > 1000 || currentCheck.getTime() < new Date(workoutDates[workoutDates.length - 1]).getTime() - 86400000) break;
+              if (pStreak > 1000 || Number.isNaN(oldestMs) || currentCheck.getTime() < oldestMs - 86400000) break;
           }
       }
-  }  
-  const completedDays: any[] = allWorkouts.map(w => ({
-      date: format(new Date(w.date), 'yyyy-MM-dd'),
-      type: 'Other'
-  }));
+    }
+
+    const days = allWorkouts
+      .map((w) => {
+        const d = toSafeDate(w.date);
+        return d ? { date: format(d, 'yyyy-MM-dd'), type: 'Other' as const } : null;
+      })
+      .filter((item): item is { date: string; type: 'Other' } => item !== null);
+
+    return { dailyStreak: dStreak, planStreak: pStreak, completedDays: days };
+  }, [allWorkouts, currentUser?.daysPlan]);
 
   const getWorkoutForDate = (date: Date) => {
       const dStr = date.toDateString();
-      return allWorkouts.find(w => new Date(w.date).toDateString() === dStr);
+      return allWorkouts.find((w) => {
+        const d = toSafeDate(w.date);
+        return d ? d.toDateString() === dStr : false;
+      });
   };
 
   const handleDateClick = (date: Date) => {
@@ -112,7 +121,7 @@ export const Dashboard = () => {
       if (window.confirm(t('confirm_delete_workout', 'Are you sure you want to delete this workout?'))) {
           await deleteWorkout(id);
           setIsSummaryOpen(false);
-          fetchMonthWorkouts();
+          refreshWorkouts();
       }
   };
 
@@ -120,56 +129,63 @@ export const Dashboard = () => {
       setActiveWorkout(workout);
       setIsFormOpen(false);
       setIsSummaryOpen(true);
-      fetchMonthWorkouts();
+      refreshWorkouts();
   };
 
   const selectedWorkout = getWorkoutForDate(selectedDate);
+  const selectedTimes = selectedWorkout ? resolveWorkoutTimes(selectedWorkout) : { startTime: '', endTime: '' };
+  const selectedTimeRange = selectedTimes.startTime && selectedTimes.endTime
+    ? `${selectedTimes.startTime} – ${selectedTimes.endTime}`
+    : selectedTimes.startTime || selectedTimes.endTime;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '860px', width: '100%', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{t('dashboard')}</h1>
+        <h1 style={{ margin: 0, fontSize: '1.35rem' }}>{t('dashboard')}</h1>
         
-        <div style={{ display: 'flex', gap: '1rem' }}>
-          <div className="card glass" style={{ padding: '0.5rem 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Flame color="var(--color-streak-daily)" size={24} />
-            <span style={{ fontWeight: 700, fontSize: '1.125rem' }}>{dailyStreak}</span>
+        <div style={{ display: 'flex', gap: '0.65rem' }}>
+          <div className="card glass" style={{ padding: '0.4rem 0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Flame color="var(--color-streak-daily)" size={20} />
+            <span style={{ fontWeight: 700, fontSize: '1rem' }}>{dailyStreak}</span>
           </div>
 
-          <div className="card glass" style={{ padding: '0.5rem 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Target color="var(--color-streak-plan)" size={24} />
-            <span style={{ fontWeight: 700, fontSize: '1.125rem' }}>{planStreak}</span>
+          <div className="card glass" style={{ padding: '0.4rem 0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Target color="var(--color-streak-plan)" size={20} />
+            <span style={{ fontWeight: 700, fontSize: '1rem' }}>{planStreak}</span>
           </div>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1.5rem' }}>
-        <div className="card glass" style={{ padding: '1.5rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
+        <div className="card glass" style={{ padding: '0.9rem' }}>
           <CalendarWidget 
              onDateSelect={handleDateClick} 
              completedDays={completedDays} 
           />
         </div>
 
-        <div className="card glass" style={{ padding: '1.5rem' }}>
-          <h2 style={{ fontSize: '1.25rem', marginBottom: '1rem' }}>
-            {t('workouts_for', { date: format(selectedDate, 'MMM d, yyyy') })}
+        <div className="card glass" style={{ padding: '1rem 1.25rem' }}>
+          <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>
+            {t('workouts_for', { date: format(selectedDate, 'd MMM yyyy', { locale: dateLocale }) })}
           </h2>
           
           {selectedWorkout ? (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--color-bg-input)', padding: '1rem', borderRadius: 'var(--radius-md)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', backgroundColor: 'var(--color-bg-input)', padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)' }}>
                   <div>
-                      <strong style={{ fontSize: '1.1rem' }}>{selectedWorkout.type}</strong>
-                      <div style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>{selectedWorkout.duration} min • {selectedWorkout.exercises?.length || 0} exercises</div>
+                      <strong style={{ fontSize: '1.05rem' }}>{selectedWorkout.type}</strong>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>
+                        {selectedTimeRange ? `${selectedTimeRange} • ` : ''}
+                        {selectedWorkout.duration ? `${selectedWorkout.duration} ${t('min_short', 'min')} • ` : ''}
+                        {selectedWorkout.exercises?.length || 0} {t('exercises_count', 'exercises')}
+                      </div>
                   </div>
                   <button className="btn-primary" onClick={() => { setActiveWorkout(selectedWorkout); setIsSummaryOpen(true); }}>
                       {t('view_details', 'View Details')}
                   </button>
               </div>
           ) : (
-              <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-secondary)' }}>
-                {t('no_workouts_this_day', 'No workouts recorded on this day.')}
-                <br/><br/>
+              <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--color-text-secondary)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
+                <span>{t('no_workouts_this_day', 'No workouts recorded on this day.')}</span>
                 <button className="btn-primary" onClick={() => setIsFormOpen(true)}>
                   {t('add_workout', 'Add Workout')}
                 </button>

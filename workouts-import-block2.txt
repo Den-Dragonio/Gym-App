@@ -1,0 +1,108 @@
+===
+DATE: 2026-01-03
+DURATION: 30
+TYPE: Split
+NOTES: Not much time left
+EXERCISES:
+- Pull ups | 0x12 [RIR0]
+- 1 hand cable Tricep pushdown | 10x12, 10x12, 10x12
+- Preacher curl | 20x15 [W], 35x12 [RIR0], 35x12 [RIR0], 35x10 [RIR0] | +15kg; предплечья, локоть
+- Вис / Пресс | 0x15 | вис 1 мин / пресс 15
+===
+DATE: 2026-01-05
+DURATION: 40
+TYPE: Upper Body
+NOTES: Мало времени
+EXERCISES:
+- Pull ups | 0x8, 0x8 [RIR0], 0x8 [RIR0], 0x7 [RIR0, ch]
+- Жим лежа | 20x15 [W, RIR2], 40x15, 50x7 [RIR0, ~], 50x9 [RIR0] | +20кг / +30кг, плечо забилось
+- Тяга горизонт | 42x12, 42x12, 42x12
+- Вис / absL | 0x15, 0x15, 0x11 [RIR0] | вис 1 мин + absL
+===
+DATE: 2026-01-06
+DURATION: 47
+TYPE: Lower Body
+EXERCISES:
+- Squat | 20x13 [W, ~], 40x12, 40x12, 40x13 | +20кг
+- Ноги розгиб | 28x15, 28x15, 28x15 | LR10 B5 h5s
+- Ноги згиб | 25x15, 25x15, 25x15 [RIR0] | LR10 B5 h5s
+- Гиперекстензия | 0x13, 0x13 [~], 0x12, 0x10
+- Вис / Пресс | 0x20 [RIR0] | вис 1 мин ch / пресс 20
+===
+DATE: 2026-01-07
+DURATION: 50
+TYPE: Arms & Shoulders
+NOTES: Додел (грудь крепатура)
+EXERCISES:
+- Pull ups | 0x8, 0x6 [&&], 0x6 [&&], 0x6 [&&]
+- Tricep pushdown | 10x12 [RIR2], 10x12 [RIR0], 10x12 [RIR0] | LR12, на 2-м L12&
+- Lateral raises | 20x12, 20x12 [RIR0], 20x12 [RIR0] | на 3-м левой тяжелее
+- Вис / absL / Шея / absU | 0x15, 0x15 [RIR0], 0x25, 0x25 | вис >1 мин, absL 15/15&, шея 0кг, absU 25/25
+===
+DATE: 2026-01-11
+TYPE: Full Body (Солянка)
+NOTES: После обстрела (08.01 вес 77.1кг). Далее без света, тепла и воды
+EXERCISES:
+- Pull ups | 0x10 [RIR0]
+- Preacher curl | 20x15 [W, RIR2], 35x11 [RIR0, ~], 35x10 [RIR0], 35x12 [RIR0] | +15kg (10-12)
+- Tricep pushdown | 10x12, 10x12 [RIR2], 15x10 [RIR0] | LR12 / LR10
+- Вис / absL | 0x13, 0x12 | вис 1 мин
+===
+DATE: 2026-01-15
+DURATION: 124
+TYPE: Full Body
+SUPPLEMENTS: Arginine
+NOTES: Аргинин / кок; упр 9,10,11 по 2 подхода (время и силы) [дата 15.01.25 исправлена на 2026]
+EXERCISES:
+- Pull ups | 0x8 [RIR2], 0x7, 0x7 [RIR0], 0x6 [&&]
+- Squat | 20x15 [W, ~], 40x12, 60x12, 60x12 [RIR0], 60x12 [RIR0] | +20 / +40кг; левое колено скользит без боли
+- Жим лежа | 20x15 [W, ~], 40x10 [RIR2], 40x10 [RIR2], 40x10 [RIR2] | +20кг
+- Ноги розгиб | 28x15, 28x15, 28x15 | LR10 B5 h5s
+- Ноги згиб | 25x15, 25x15, 25x15 | LR10 B5 h5s
+- Тяга vert | 49x10 [RIR0, ch], 42x13 [ch], 42x13 [ch] | 7+ch3& / 10+ch3
+- Бицепс | 20x15 [W], 35x10 [RIR0], 35x10 [RIR0], 35x8, 25x5 [RIR0] | +15кг -> +5кг
+- Трицепс | 10x12, 3.75x12, 3.75x12 | LR12, 3.75 diff mach
+- Lateral raises | 6.25x13 [RIR2], 6.25x12 [RIR0] | LR, трапеция
+- Тяга horizontal | 42x10 [RIR0], 42x10 [RIR0, ch] | трапеция
+- Reverse butterfly | 35x12 [RIR0], 35x12 [RIR0]
+- Гиперекстензия | 0x13
+- Шея / absL / Вис | 0x13, 0x13 | вис 1 мин
+===
+DATE: 2026-01-19
+TYPE: Full Body
+NOTES: Right shoulder???, no supplements; гигрома на правой? мал. [дата 19.01.25 исправлена на 2026]
+EXERCISES:
+- Pull ups | 0x8 [~], 0x7, 0x5 [RIR0], 0x5 [&&, ch] | 7-8 / 4+ch1&&
+- Присед | 20x15 [W], 40x12, 60x13, 60x13 [~], 60x13 [~] | +20 / +40kg (12-13)
+- Бабочка маш [DROP] | 35x10, 35x8 | не чувствую
+- Бицепс гриф | 20x15 [RIR2], 20x15, 20x15 | предплечья
+- Трицепс | 10x13, 10x12, 10x13 [RIR2, ~] | LR13/12/12-13
+- Ноги розгиб | 28x15, 28x15, 28x15 | LR10 B5 h5s
+- Ноги згиб | 25x15, 25x15, 25x15 [RIR0] | LR10 B5 h5s
+- Тяга вертикально | 49x12, 49x11 [ch], 49x10 [ch] | 8+ch3 / 6+ch4
+- Шея / absU / absL / Вис | 0x13, 0x13 | absL 13 13, вис 1 мин
+===
+DATE: 2026-01-28
+DURATION: 60
+TYPE: Rehab Upper Body
+NOTES: Rehab after flu (right shoulder?)
+EXERCISES:
+- Pull ups | 0x7 [~], 0x8 [RIR0, ~], 0x6 [RIR0], 0x3 [&&] | 6-8 / 7-8
+- Bicep curls preacher DB | 10x12 [RIR0], 10x12 [RIR0, ~, ch], 10x12 [RIR0] | LR12 / ~10+neg2 ch / 8+neg4
+- Tricep pushdown | 15x12, 15x10 [RIR0], 10x13 [RIR0, ~] | LR12
+- Жим на скамье под наклоном DB | 12.5x15, 12.5x15, 12.5x15 [RIR0, ~] | лопатки отсоединяются
+- Тяга верхнего | 42x12, 42x12 [ch], 42x13 [ch] | 9+ch3 / 10+ch3
+- Шея / absL / absU / Вис | 0x13, 0x13, 0x13, 0x13 [RIR0], 0x25, 0x25 | absL 4x13 / absU 2x25 / вис 1 мин
+===
+DATE: 2026-02-01
+DURATION: 60
+TYPE: Arms & Shoulders
+EXERCISES:
+- Pull ups | 0x8, 0x7, 0x6 [RIR0], 0x6 [RIR0]
+- Lateral raises | 20x10, 20x12, 20x12 [RIR0] | LR, на 3-м левая до отказа
+- Front delt raises DB | 7.5x15 [RIR0], 7.5x15 [RIR0], 7.5x15 [RIR0] | LR10 B5
+- Bicep curls DB | 10x12 [RIR2], 10x12, 10x12 [RIR0] | LR12
+- Tricep pushdown | 15x12 [RIR0], 10x12, 10x12 [RIR0] | LR12
+- Rear delt reverse fly | 35x13, 35x13, 35x13 [RIR0]
+- absU / absL / Вис | 0x25, 0x25, 0x15, 0x10 [RIR0], 0x10 [RIR0] | вис 1 мин
+===

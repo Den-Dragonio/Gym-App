@@ -92,7 +92,7 @@ export const Social = () => {
             return {
                 id: friendId,
                 since: f.since,
-                ...(userSnap.exists() ? userSnap.data() : { username: 'Deleted User' })
+                ...(userSnap.exists() ? userSnap.data() : { username: t('deleted_user', 'Deleted User') })
             };
         }));
         setFriends(friendsData.filter(f => f !== null));
@@ -141,7 +141,7 @@ export const Social = () => {
         });
         setSearchQuery('');
         setSearchResults([]);
-        alert('Friend request sent!');
+        alert(t('friend_request_sent', 'Friend request sent!'));
     } catch (e) {
         console.error("Failed to add friend", e);
     }
@@ -261,7 +261,7 @@ export const Social = () => {
       {pendingRequests.length > 0 && (
         <div className="card glass" style={{ padding: '1.5rem', borderColor: 'var(--color-primary)' }}>
           <h3 style={{ margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-primary)' }}>
-            <UserPlus size={20} /> Pending Requests
+            <UserPlus size={20} /> {t('pending_requests', 'Pending Requests')}
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {pendingRequests.map(req => (
@@ -276,15 +276,15 @@ export const Social = () => {
                           )}
                           <div style={{ cursor: 'pointer' }} onClick={() => navigate(`/profile/${req.id}`)}>
                               <span style={{ fontWeight: 600, display: 'block' }}>@{req.username}</span>
-                              <span style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>Wants to be friends</span>
+                              <span style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>{t('wants_to_be_friends', 'Wants to be friends')}</span>
                           </div>
                      </div>
                      <div style={{ display: 'flex', gap: '0.5rem' }}>
                          <button className="btn-secondary minimal" style={{ color: 'var(--color-danger)' }} onClick={() => handleRejectRequest(req.reqId)}>
-                             Reject
+                             {t('reject', 'Reject')}
                          </button>
                          <button className="btn-primary" onClick={() => handleAcceptRequest(req)}>
-                             Accept
+                             {t('accept', 'Accept')}
                          </button>
                      </div>
                  </div>
@@ -313,7 +313,7 @@ export const Social = () => {
                         <div style={{ cursor: 'pointer' }} onClick={() => navigate(`/profile/${friend.id}`)}>
                             <span style={{ fontWeight: 600, display: 'block' }}>@{friend.username}</span>
                             <span style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                                <CalendarDays size={12}/> {t('friends_since', 'Friends since')}: {new Date(friend.since).toLocaleDateString()}
+                                <CalendarDays size={12}/> {t('friends_since', 'Friends since')}: {friend.since ? new Date(friend.since).toLocaleDateString() : '—'}
                             </span>
                         </div>
                    </div>
@@ -329,7 +329,7 @@ export const Social = () => {
       {blacklist.length > 0 && (
         <div className="card glass" style={{ padding: '1.5rem', borderColor: 'var(--color-danger)' }}>
           <h3 style={{ margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-danger)' }}>
-            <ShieldBan size={20} /> Blacklist
+            <ShieldBan size={20} /> {t('blacklist', 'Blacklist')}
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {blacklist.map(user => (
@@ -338,7 +338,7 @@ export const Social = () => {
                           <span style={{ fontWeight: 600, display: 'block' }}>@{user.username}</span>
                      </div>
                      <button className="btn-secondary minimal" style={{ color: 'var(--color-success)' }} onClick={() => handleUnblock(user.id)}>
-                         Unblock
+                         {t('unblock', 'Unblock')}
                      </button>
                  </div>
             ))}

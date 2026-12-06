@@ -1,0 +1,329 @@
+===
+DATE: 2025-11-01
+DURATION: 70
+TYPE: Legs Plyo
+NOTES: Hb - high box, r - rotation; потерял mb5kg для шеи
+EXERCISES:
+- Box jumps | 0x22, 0x22, 0x22 | L22, 150 bpm + LR5Hb
+- Depth jumps DB | 7.5x10, 7.5x10, 7.5x10 | box-L
+- Pogo jumps DB | 7.5x10, 7.5x10, 7.5x10 | LRB10, колени, + 3 3 10 0kg
+- Split squat jumps | 0x10, 0x10, 0x10 | 5 1r 5 2r
+- 1 leg on box DB | 7.5x10 [RIR0], 7.5x10 [RIR0], 7.5x10 [RIR0] | LR10 + LR2 0kg
+- ISO sit / Пресс / Шея | 0x75, 0x12, 0x12, 0x12 | ISO 1.15 мин, пресс 12/12/12 + 25/25, шея 0kg
+===
+DATE: 2025-11-05
+DURATION: 80
+TYPE: Upper Body
+NOTES: Правое плечо???
+EXERCISES:
+- Pull ups | 0x6 [RIR2], 0x6 [RIR2], 0x6, 0x5 [&&]
+- Incline bench press | 20x20 [W, ~], 40x9 [RIR2], 40x8, 40x5 [RIR0, ~] | +20kg; правое плечо
+- Lateral raises | 20x12, 20x12, 20x12 [RIR0]
+- Divergent Lat pull-down | 45x10
+- Lat pull-down | 56x10, 56x8 [RIR0], 49x4 | дроп 56->49
+- Chest supported rows mach | 20x10 [W], 30x8 [RIR0], 30x8 [RIR0], 30x10 [RIR0] | +30kg
+- Tricep 1 arm pushdown | 10x12 [RIR2], 10x12, 10x10 | cable exit
+- Overhead Tricep ext | 10x10 [RIR0], 10x8 [RIR0, &&], 10x8 [RIR0, &&] | L8& R7&&
+- Preacher curl | 20x12 [W, ~], 40x10, 40x9 [RIR0], 34x8 [RIR0] | +20kg / +14kg
+- Neck mb5 / absL / absU | 5x15, 0x12, 0x12, 0x12, 0x12, 0x12 | absL 5x12, absU 2x25
+===
+DATE: 2025-11-06
+DURATION: 67
+TYPE: Lower Body
+EXERCISES:
+- Goblet squat DB | 15x20 [RIR2], 15x20, 0x5, 15x20 | 20 + 5 (0kg)
+- Выпады DB | 12.5x6, 12.5x10, 12.5x10, 12.5x10 | 10 штрафной
+- Гиперекстензия | 0x12 [~], 0x15, 0x15, 0x12 [~]
+- Hip abduction | 42x12, 42x12, 42x10 [RIR0]
+- Hip adduction | 42x12, 42x12, 42x10 [RIR0]
+- Ноги розгиб | 28x15 [RIR0], 28x15 [RIR0], 28x15 [RIR0] | LR10& B5
+- Ноги згиб | 25x15, 25x15, 25x18 [&&] | LR10 B5 / LR10&& B8
+- Smith calf raises | 40x20, 40x20 [RIR0], 40x20 [RIR0]
+- absL | 0x12, 0x12, 0x12, 0x12 [RIR0]
+===
+DATE: 2025-11-07
+DURATION: 60
+TYPE: Cardio
+EXERCISES:
+- Бокс мешок + стойка на руках | 0x1
+- Бег на дорожке | 0x15 | 15 мин
+- Велотренажер | 0x15 | 15 мин
+===
+DATE: 2025-11-08
+TYPE: Basketball
+EXERCISES:
+- Баскетбол | 0x1
+===
+DATE: 2025-11-10
+DURATION: 90
+TYPE: Upper Body
+NOTES: No water
+EXERCISES:
+- Pull ups | 0x6 [RIR2], 0x6 [RIR2], 0x6, 0x6 [RIR0]
+- Incline bench press | 20x10 [W], 40x8 [RIR2], 40x8 [RIR2], 50x5 [RIR0], 50x5 [RIR0] | +20kg / +30kg
+- Тяга верхнего блока | 56x10, 56x8 [RIR0], 56x6 [RIR0], 49x4 [RIR0] | дроп 56->49
+- Chest supported rows mach | 15x10 [W], 30x10 [RIR0], 30x10 [RIR0], 30x7 | +15kg plates, LR5B5 / LRB7
+- Lateral raises | 20x10, 20x10, 20x10 [RIR0] | 2h2
+- Tricep pushdown 1 arm | 15x12, 15x10 [RIR0, &&], 10x10 [RIR0, &&] | L10& R10&&
+- Standing preacher curl | 15x10 [W], 34x10 [RIR0], 34x8 [RIR0], 34x8 [&&, ch] | +14kg, forearm
+- Neck / absL / absU | 0x12, 0x12, 0x15, 0x12, 0x8 | absL 12/12/15/12/8, absU 25/25/20
+===
+DATE: 2025-11-11
+TYPE: Lower Body & Boxing
+NOTES: Box sparring
+EXERCISES:
+- 3/4 squat smith | 20x10
+- Гиперекстензия | 0x12
+- Выпады | 0x10
+- Розгиб ног | 28x10
+- Сгиб ног | 25x10
+- Smith calf raises | 40x15
+- Бокс спарринг | 0x1 | + absL / neck / absU
+===
+DATE: 2025-11-13
+TYPE: Push Day
+EXERCISES:
+- Shoulder press DB | 15x12, 15x10, 15x10 [RIR0]
+- Bench press | 20x10 [W], 40x10, 50x8 [RIR0], 60x4 [&&], 60x4 [&&] | +20 / +30 / +40kg
+- 1 arm Tricep pushdown | 15x10, 15x10 [RIR0, &&], 10x12 [RIR0, &&] | L10& R9&& / R12& L11&&
+- Tricep overhead ext | 10x8 [RIR0], 10x11, 10x11 [RIR0] | L8& R7& / R10 L12
+- Бабочка | 49x13, 56x12 [RIR0], 49x12 [RIR0]
+- Lateral raises | 20x10 [RIR2], 20x10 [RIR2], 20x12 | 2h2s
+- absL / Neck / absU | 4x15, 0x12, 0x12, 0x13 | neck 4kg гиря, absL 12/12/13, absU 25/25
+===
+DATE: 2025-11-14
+DURATION: 75
+TYPE: Pull Day
+EXERCISES:
+- Pull ups | 0x6 [RIR2], 0x6, 0x6, 0x6 [RIR0]
+- Тяга горизонтальная | 49x10, 49x10, 42x12
+- Гиперекстензия | 0x15, 0x15, 0x15, 0x12
+- Reverse butterfly | 42x12, 42x13, 42x12
+- Тяга вертикальная | 49x10 [ch], 42x12 [ch], 42x12 [ch] | 8+ch2 / 10+ch2 / 9+ch3
+- Bicep long head DB | 10x10 [RIR0], 10x10, 10x12 [RIR0] | правая лопатка ближе к хребту
+- Brachialis curls griff | 15x15, 15x15, 15x15
+- Neck 4kg / absU | 4x15, 0x25, 0x25 | neck 4kg гиря, absU 25/25
+===
+DATE: 2025-11-15
+DURATION: 120
+TYPE: Legs
+EXERCISES:
+- Squat | 22x10 [W], 40x15, 40x15, 60x10, 60x12 | +20 / +40kg
+- Hip abduction / adduction | 42x12, 42x12, 42x12
+- Ноги розгиб | 28x15, 28x15, 28x15 | LR12 B3
+- Ноги згиб | 25x15, 25x15, 25x15 | LR12 B3
+- Calf raises smith | 40x15, 40x20, 40x20, 40x20 | +40kg
+- Reverse calf raises kb | 12x8, 12x8, 12x8
+- absL / absU / Neck | 4x15, 0x12, 0x12, 0x12, 0x12 | absL 4x12, absU 2x25, neck 4kg kb
+===
+DATE: 2025-11-17
+DURATION: 73
+TYPE: Upper Body
+NOTES: Правое плечо???
+EXERCISES:
+- Pull ups | 0x6, 0x6, 0x5 [&&], 0x4 [&&]
+- Chest supported rows | 35x13, 35x12, 35x13 | LR10 B3 / LR8 B4 / LR8 B5
+- Тяга верхнего блока | 49x10, 49x10 [RIR0, ch], 49x12 [RIR0, ch, ~]
+- Incline bench press | 20x15 [W, ~], 40x10, 40x10, 40x8 | +20kg
+- Lateral raises | 20x10, 20x10, 20x10 [RIR0] | 2h2s, r&
+- Tricep pushdown 1 arm | 15x10 [RIR0], 10x12, 10x10 [RIR0]
+- Preacher curl mach | 30x13, 30x13, 30x5 [&&], 25x4 [&&] | дроп 30->25
+- Neck 4kg / absU / absL | 4x15, 0x15, 0x15, 0x15 [RIR0] | absU 15/15/15&, absL 25/25
+===
+DATE: 2025-11-18
+DURATION: 88
+TYPE: Lower Body
+SUPPLEMENTS: Cocktail
+NOTES: ++ принят коктейль
+EXERCISES:
+- Smith squat | 20x15 [W, ~], 40x12, 60x10, 60x12, 60x12 | +20 / +40kg
+- Гиперекстензия | 0x15, 0x15, 0x15, 0x15, 0x15
+- Выпады DB | 12.5x10, 12.5x10, 12.5x10 | LR10
+- Розгиб ног | 28x12 [~], 28x15, 28x16 | LR7 B~5 / LR12 B3 / LR8 B8h1
+- Згиб ног | 25x15, 25x15, 25x15 [RIR0] | LR12 B3h1 / LRB8
+- Seated calf raises | 30x25, 30x20, 30x20 [~], 30x20 [~] | +30kg
+- ISO / Neck / absU / absL | 4x15, 0x12, 0x12, 0x12, 0x12 [RIR0] | iso b1.3, neck 4kg, absU 4x12, absL 2x25
+===
+DATE: 2025-11-25
+DURATION: 75
+TYPE: Upper Body
+NOTES: No water; плечо не излечилось полностью
+EXERCISES:
+- Pull ups | 0x6 [RIR2], 0x6, 0x6 [RIR0], 0x6 | плечо на 3-м
+- Жим гантелей в наклоне | 10x12 [W, RIR2], 15x11 [~], 15x12, 15x12 [RIR0]
+- Тяга горизонтальная | 49x12, 49x10, 49x10 [RIR0]
+- Lateral raises | 20x10, 20x12, 20x10 | 2h2s
+- Tricep pushdown | 10x12 [RIR2], 10x15, 10x12 [&&] | R11&& / L12
+- Preacher curl | 20x15 [W], 34x12, 34x12, 34x12 [RIR0] | +14kg, предплечье
+- Тяга вертикальная | 42x10 [ch], 42x10 [ch], 42x10 [ch]
+- Шея 4kg / absL / absU | 4x15, 0x12, 0x12, 0x12 | absL 3x12, absU 2x25
+===
+DATE: 2025-11-26
+DURATION: 52
+TYPE: Cardio
+EXERCISES:
+- Treadmill | 0x20 | 20 мин
+- Bicycle | 0x20 | 20 мин
+- Neck 4kg / absU | 4x15, 0x25, 0x25 | neck kb4kg, absU 2x25
+===
+DATE: 2025-11-27
+DURATION: 95
+TYPE: Lower Body
+EXERCISES:
+- Smith squat | 20x15 [W, ~], 40x15, 60x10, 60x10, 60x10 | +20 / +40kg
+- Гиперекстензия | 0x15, 0x15, 0x15, 0x15, 0x15, 0x15
+- Hip abduction | 42x12, 42x12, 42x12 [RIR2]
+- Hip adduction | 42x12, 42x12, 42x12 [RIR2]
+- Выпады DB | 12.5x10, 12.5x10, 12.5x10 | stayed 5 L5 R5
+- Згиб ног | 25x15, 25x16, 25x15 [RIR0] | LR12 B3h2s / B4h5s / LR10& B5h5s
+- Розгиб ног | 28x15 [RIR0], 28x15 [RIR0], 28x15 [RIR0] | LR12& B3h5s / LR10& B5h5s
+- Calf raises | 40x20, 40x20, 40x20 | +40kg
+- Neck 4kg / absL / absU | 4x15, 0x12, 0x12, 0x12, 0x12 | absL 4x12, absU 2x25
+===
+DATE: 2025-11-28
+DURATION: 72
+TYPE: Pull Day
+EXERCISES:
+- Pull ups | 0x6 [RIR2], 0x6, 0x6, 0x5 [&&]
+- Горизонтальная тяга | 56x8, 49x10, 49x10, 42x10
+- Lateral raises | 20x10, 20x12, 20x12 [RIR0] | 2h2s, на 3-м R&
+- Вертикальная тяга | 56x12, 56x10 [RIR0, ~], 49x12 [ch] | 8+ch4
+- Брахиалис griff | 20x10 [RIR0], 20x10 [RIR0], 20x10 [RIR0] | 8+2&
+- Бицепс | 20x15 [W, ~], 40x8 [&&], 34x10 [&&], 30x13 [&&] | +20 / +14 / +10kg
+- Реверс бабочка | 42x12 [RIR2], 42x13 [RIR0]
+- absU | 0x25, 0x25
+===
+DATE: 2025-12-01
+DURATION: 80
+TYPE: Upper Body
+EXERCISES:
+- Pull ups | 0x6 [RIR2], 0x6, 0x6 [RIR0], 0x5 [&&]
+- Жим лежа [DROP] | 20x15 [W, ~], 40x10, 40x10 | переживаю за плечо, переход на бабочку
+- Горизонтальная тяга | 56x10, 56x10, 56x10 [RIR0]
+- Тяга вертикальная | 56x10 [ch], 56x10 [RIR0, ch], 49x10 [ch, ~] | 8ch2 / 7ch3& / ~8ch2-3
+- Lateral raises | 8.75x10, 8.75x10, 8.75x10 | diff mach, 2h2s
+- Overhead Tricep ext | 8.75x10 [RIR0] | diff mach
+- Tricep pushdown | 6.25x10, 10x12 | diff mach
+- Preacher curl | 20x15 [W, ~], 34x10, 34x10 [RIR0], 34x10 | +14kg, предплечья
+- Neck 4kg / absU | 4x15, 0x25, 0x25
+===
+DATE: 2025-12-03
+DURATION: 98
+TYPE: Lower Body
+EXERCISES:
+- Smith Squat | 20x15 [W, RIR2], 40x15 [RIR2], 60x13, 60x13, 60x13, 60x13 | +20 / +40kg
+- Hip adduction | 42x12, 42x12, 42x12
+- Hip abduction | 42x12, 42x12 [RIR0], 42x12
+- Выпады DB | 12.5x10, 12.5x10, 12.5x10
+- Розгиб ног | 28x15, 28x15, 28x15 | LR10 B5h4s / LR12 B3h5s
+- Згиб ног | 25x15, 25x15, 25x15 | LR12 B3h4s / LR12 B3h5s
+- Smith calf raises | 40x20, 40x20, 40x20 | +40kg
+- Neck 4kg / absU / absL | 4x15, 0x25, 0x25, 0x12
+===
+DATE: 2025-12-05
+DURATION: 63
+TYPE: Pull Day
+NOTES: ук - обед; при резинке правое плечо стреляет???
+EXERCISES:
+- Pull ups | 0x6 [RIR2], 0x6, 0x6 [RIR0], 0x6
+- Горизонтальная тяга | 56x10 [RIR0], 56x6, 49x4, 49x11 [~] | дроп 56->49
+- Вертикальная тяга | 49x10, 49x11 [ch], 42x12 [ch] | 8ch3 / 9ch3
+- Реверс бабочка | 42x12 [RIR0], 42x13 [RIR0, ch], 35x13 [RIR0]
+- Латерал | 10x12, 20x12, 20x12 | 10kg diff handle / 20kg old handle
+- Брахиалис гриф | 20x15, 20x15, 20x12 [RIR0] | 12+3
+- Бицепс стоя | 15x10 [RIR0], 10x10 [RIR0], 10x10 [RIR0] | +15 / +10kg
+===
+DATE: 2025-12-06
+TYPE: Basketball
+EXERCISES:
+- Баскетбол | 0x1
+===
+DATE: 2025-12-09
+DURATION: 80
+TYPE: Upper Body
+NOTES: Low-key hungry; ук - пора кушать + вернули свет
+EXERCISES:
+- Pull ups | 0x6, 0x6, 0x6, 0x7 [RIR0]
+- Бабочка | 49x13, 49x13, 49x13
+- Lateral raises | 20x10, 20x10, 20x10 | 2h2s
+- Chest supported rows mach | 20x12 [W, ~], 30x13, 30x13, 30x13 | +15kg plates, LR8 B5
+- Тяга верхнего блока | 49x10, 49x10 [ch], 49x10 [ch] | 8 ch2
+- Overhead Tricep cable ext | 15x12, 15x11 [RIR0], 10x12 [RIR0] | плечо на 1-м
+- Preacher curl | 20x15 [W, ~], 34x10 [RIR0], 34x10 [RIR0], 34x10 [RIR0, ch] | +14kg, предплечья
+- absL | 0x15, 0x15, 0x15
+===
+DATE: 2025-12-11
+DURATION: 40
+TYPE: Lower Body
+NOTES: Not much time left
+EXERCISES:
+- Smith squat | 20x15 [W, ~], 40x15, 60x12, 60x12, 60x12 | +20 / +40kg
+- Smith calf raises | 40x20, 40x20, 40x20 | +40kg
+- Ноги розгиб | 56x12, 56x12, 56x12
+- Ноги згиб | 40x12, 45x12, 45x12
+- Hip [DROP] | 0x1 | скип (копчик)
+===
+DATE: 2025-12-15
+DURATION: 84
+TYPE: Upper Body
+NOTES: Обед + низкая мотивация
+EXERCISES:
+- Pull ups | 0x7, 0x7, 0x6 [RIR0], 0x7 [RIR0]
+- Бабочка | 49x15, 56x12, 56x10 [RIR0] | 2+10
+- Chest supported rows | 20x10 [W, ~], 30x13, 30x13, 30x13 | +15kg plates, LR8 B5
+- Lateral raises | 20x12, 20x12, 20x12 [RIR0]
+- Tricep pushdown 1 arm | 15x12, 15x12 [RIR0], 10x12
+- Тяга Вертикальная | 42x12 [RIR2, ~], 49x12, 42x12
+- Preacher curl | 20x12 [W, ~], 35x12 [RIR0], 35x11 [RIR0], 35x10 [RIR0] | +15kg, правый локоть
+- Шея 4kg | 4x15
+===
+DATE: 2025-12-19
+DURATION: 75
+TYPE: Pull Day
+NOTES: Низкая мотивация
+EXERCISES:
+- Pull ups | 0x7, 0x7, 0x7 [RIR0], 0x5 [&&]
+- Реверс бабочка | 42x13, 35x12 [RIR0], 35x12 | левая не так как правая
+- Lateral raises | 20x12, 20x12, 20x12
+- Diverging seated row | 35x15, 35x15, 35x15 | LR10 B5; правая нижняя часть спины
+- Вертикальная тяга | 42x12 [ch], 42x12, 42x12 | 10 ch2
+- Bicep curl DB | 10x10 [RIR2], 10x9 [&&], 10x8 [&&, ch]
+- Брахиалис griff | 20x10, 20x10 [RIR0], 20x10
+- Шея 4kg | 4x15
+===
+DATE: 2025-12-26
+DURATION: 80
+TYPE: Pull Day
+NOTES: neg - negative тяга
+EXERCISES:
+- Pull ups | 0x7, 0x7, 0x7 [RIR0], 0x6 [RIR0, ch]
+- Тяга горизонтальная | 49x10, 42x12, 42x12 [RIR0]
+- Lateral raises | 15x13, 15x13, 15x13
+- Реверс бабочка | 35x13, 35x13, 35x12 [RIR0]
+- Бицепс причер | 20x15 [W], 30x10 [RIR0], 30x10 [RIR0, ch], 30x8 [&&] | +10kg, предплечья лучше, 9+1ch neg
+- Тяга вертикальная | 49x10 [RIR0], 42x12 [ch], 42x10 [ch] | 9 ch3 / 8 ch2
+- Брахиалис гриф | 20x11 [RIR0, ch], 15x22, 15x25
+- Шея / absU / absL / Вис | 0x25, 0x25, 0x20, 0x12 | absU 2x25, absL 20/12, вис 1 мин
+===
+DATE: 2025-12-29
+DURATION: 75
+TYPE: Upper Body
+EXERCISES:
+- Pull ups | 0x7, 0x7 [RIR0], 0x7, 0x5 [&&, ch]
+- Трицепс cable pushdown | 15x12, 15x10 [RIR0], 10x9 [RIR0, ~] | R~10& L8&
+- Жим пик | 20x15 [W, RIR2], 40x8 [RIR2, ~], 60x5, 80x1 | +20 / +40 / +60kg
+- Бицепс DB | 10x13, 10x13, 10x13
+- Тяга верхнего блока | 42x10, 42x10 [RIR0], 42x10
+- Шея / absL / Вис | 0x25, 0x6 | absL 25/6, вис <1 мин
+===
+DATE: 2025-12-31
+DURATION: 45
+TYPE: Legs
+NOTES: ук - Новый год
+EXERCISES:
+- Smith squats | 20x15 [W, ~], 30x12, 30x13, 30x13 | +10kg (вес меньше обычного)
+- Hip abductor | 42x12 [RIR0], 42x12 [RIR0], 35x12
+- Hip adductor | 42x12, 42x12, 42x12
+- Ноги згиб | 25x15 [RIR2], 25x15 [RIR2], 25x15 [RIR2] | LR10@ B5@
+- Ноги розгиб | 28x15, 28x15, 28x15 | LR10 B5h2s
+===

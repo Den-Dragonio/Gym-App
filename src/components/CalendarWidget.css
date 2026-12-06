@@ -6,15 +6,15 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1rem;
+  margin-bottom: 0.65rem;
 }
 
 .calendar-month-year {
   font-weight: 600;
-  font-size: 1.125rem;
+  font-size: 1.05rem;
   text-transform: capitalize;
   cursor: pointer;
-  padding: 0.5rem 1rem;
+  padding: 0.35rem 0.85rem;
   border-radius: var(--radius-md);
   transition: background-color 0.2s ease;
 }
@@ -26,14 +26,14 @@
 .calendar-days-row {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.35rem;
 }
 
 .calendar-day-name {
   flex: 1;
   text-align: center;
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: 0.72rem;
+  font-weight: 600;
   color: var(--color-text-tertiary);
   text-transform: uppercase;
 }
@@ -52,7 +52,8 @@
 
 .calendar-cell {
   flex: 1;
-  aspect-ratio: 1;
+  height: clamp(38px, 7.6vh, 58px);
+  height: clamp(38px, 7.6dvh, 58px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -67,6 +68,32 @@
   border: 1px solid transparent;
 }
 
+@media (max-width: 768px) {
+  .calendar-header {
+    margin-bottom: 0.45rem;
+  }
+
+  .calendar-month-year {
+    font-size: 0.98rem;
+    padding: 0.25rem 0.65rem;
+  }
+
+  .calendar-days-row {
+    margin-bottom: 0.25rem;
+  }
+
+  .calendar-grid,
+  .calendar-row {
+    gap: 3px;
+  }
+
+  .calendar-cell {
+    height: clamp(36px, 6.2vh, 48px);
+    height: clamp(36px, 6.2dvh, 48px);
+    font-size: 0.82rem;
+  }
+}
+
 .calendar-cell:hover:not(.disabled) {
   background-color: var(--color-border);
 }
@@ -77,13 +104,23 @@
 }
 
 .calendar-cell.today {
-  color: var(--color-primary);
-  font-weight: 700;
+  color: var(--color-success);
+  font-weight: 800;
+  background-color: rgba(16, 185, 129, 0.14);
+  border: 1.5px solid var(--color-success);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.38);
 }
 
 .calendar-cell.selected {
   background-color: var(--color-primary);
   color: white;
+}
+
+.calendar-cell.today.selected {
+  background-color: var(--color-success);
+  color: white;
+  border-color: var(--color-success);
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.55);
 }
 
 .calendar-cell.completed {
@@ -97,8 +134,9 @@
 }
 
 .calendar-cell.today.completed {
-  background-color: var(--color-primary);
-  box-shadow: 0 0 0 2px var(--color-bg-card), 0 0 0 4px var(--color-primary);
+  background-color: var(--color-success);
+  color: white;
+  box-shadow: 0 0 0 2px var(--color-bg-card), 0 0 16px rgba(16, 185, 129, 0.65);
 }
 
 .calendar-cell.selected.completed {

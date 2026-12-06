@@ -16,6 +16,7 @@ import {
 import { enUS, ru, uk } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, Dumbbell, Heart } from 'lucide-react';
 import { useSettings } from '../contexts/SettingsContext';
+import { useTranslation } from 'react-i18next';
 import './CalendarWidget.css';
 
 export interface CompletedDay {
@@ -30,12 +31,13 @@ interface CalendarWidgetProps {
 
 export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ onDateSelect, completedDays = [] }) => {
   const { language } = useSettings();
+  const { t } = useTranslation();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [view, setView] = useState<'month' | 'year'>('month');
 
   const localeMap = { en: enUS, ru: ru, ua: uk };
-  const currentLocale = localeMap[language];
+  const currentLocale = localeMap[language as keyof typeof localeMap] || enUS;
 
   const nextMonth = () => setCurrentDate(addMonths(currentDate, 1));
   const prevMonth = () => setCurrentDate(subMonths(currentDate, 1));
@@ -69,7 +71,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ onDateSelect, co
   const renderDays = () => {
     const dateFormat = 'cccccc';
     const days = [];
-    let startDate = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday start
+    const startDate = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday start
     for (let i = 0; i < 7; i++) {
       days.push(
         <div className="calendar-day-name" key={i}>
@@ -152,7 +154,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ onDateSelect, co
     return (
       <div className="year-selector">
         <div className="year-grid">{years}</div>
-        <button className="btn-secondary" onClick={() => setView('month')}>Cancel</button>
+        <button className="btn-secondary" onClick={() => setView('month')}>{t('cancel', 'Cancel')}</button>
       </div>
     );
   }

@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useWorkouts } from '../contexts/WorkoutsContext';
 import { useTranslation } from 'react-i18next';
 import { 
     LogOut, User, Flame, Plus, Trash2, CalendarDays, 
-    Users, Edit3, MapPin, Globe, CheckCircle, ShieldBan, AlertTriangle
+    Users, Edit3, MapPin, Globe, CheckCircle, ShieldBan, AlertTriangle, Dumbbell, Weight
 } from 'lucide-react';
 import { useSettings } from '../contexts/SettingsContext';
 import { updateUserProfile, getUserDocument } from '../firebase/db';
@@ -12,6 +13,7 @@ import { db, auth } from '../firebase/config';
 import { collection, query, where, getDocs, onSnapshot, doc, setDoc } from 'firebase/firestore';
 import { updatePassword } from 'firebase/auth';
 import { ProgressChart } from '../components/ProgressChart';
+import { calculateTotalTonnage, formatTonnage } from '../utils/workoutStats';
 
 const TITLE_OPTIONS = [
   'Coach',
@@ -46,8 +48,9 @@ interface GymLocation {
 export const Profile = () => {
   const { uid } = useParams<{ uid: string }>();
   const navigate = useNavigate();
-  const { t } = useTranslation();
-  const { currentUser, logout, deleteAccount } = useAuth();
+  const { t, i18n } = useTranslation();
+  const { currentUser, logout, deleteAccount, changeUsername, checkUsernameAvailable } = useAuth();
+  const { workouts: ownWorkouts } = useWorkouts();
   const { theme, setTheme, accent, setAccent, system, setSystem, dateFormat, setDateFormat } = useSettings();
 
   const isOwner = !uid || uid === currentUser?.uid;
@@ -92,9 +95,26 @@ export const Profile = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
+  useEffect(() => {
+    if (!showDeleteModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowDeleteModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showDeleteModal]);
+
   // Password change state
   const [newPassword, setNewPassword] = useState('');
   const [passwordMsg, setPasswordMsg] = useState('');
+
+  // Username/login change state
+  const [newUsername, setNewUsername] = useState('');
+  const [usernamePassword, setUsernamePassword] = useState('');
+  const [needsReauthForLogin, setNeedsReauthForLogin] = useState(false);
+  const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'same'>('idle');
+  const [usernameMsg, setUsernameMsg] = useState('');
+  const [isUpdatingUsername, setIsUpdatingUsername] = useState(false);
 
   const displayUser = isOwner ? currentUser : visitedUser;
 
@@ -188,19 +208,84 @@ export const Profile = () => {
     }
   };
 
+  useEffect(() => {
+    const clean = newUsername.trim().toLowerCase();
+    if (!clean) {
+      setUsernameStatus('idle');
+      return;
+    }
+    if (clean === currentUser?.username) {
+      setUsernameStatus('same');
+      return;
+    }
+    if (!/^[a-z0-9._-]{3,30}$/.test(clean)) {
+      setUsernameStatus('invalid');
+      return;
+    }
+
+    setUsernameStatus('checking');
+    const timer = setTimeout(async () => {
+      try {
+        const ok = await checkUsernameAvailable(clean);
+        setUsernameStatus(ok ? 'available' : 'taken');
+      } catch {
+        setUsernameStatus('idle');
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [newUsername, currentUser?.username, checkUsernameAvailable]);
+
+  const handleChangeUsername = async () => {
+    if (!newUsername.trim() || isUpdatingUsername) return;
+    setUsernameMsg('');
+    setIsUpdatingUsername(true);
+    try {
+      await changeUsername(newUsername, usernamePassword || undefined);
+      setUsernameMsg(t('login_updated_success', 'Логин успешно изменён!'));
+      setNewUsername('');
+      setUsernamePassword('');
+      setNeedsReauthForLogin(false);
+      setUsernameStatus('idle');
+      setTimeout(() => setUsernameMsg(''), 3500);
+    } catch (error: any) {
+      const msg = error?.message || '';
+      if (msg === 'USERNAME_TAKEN') {
+        setUsernameStatus('taken');
+        setUsernameMsg(t('login_taken_error', 'Этот логин уже занят.'));
+      } else if (msg === 'INVALID_USERNAME') {
+        setUsernameStatus('invalid');
+        setUsernameMsg(t('login_invalid_error', 'От 3 символов: латиница, цифры, . _ -'));
+      } else if (msg === 'SAME_USERNAME') {
+        setUsernameStatus('same');
+        setUsernameMsg(t('login_same_error', 'Это ваш текущий логин.'));
+      } else if (msg === 'REAUTH_REQUIRED') {
+        setNeedsReauthForLogin(true);
+        setUsernameMsg(t('login_reauth_required', 'Введите текущий пароль для подтверждения смены логина.'));
+      } else if (msg === 'WRONG_PASSWORD') {
+        setUsernameMsg(t('login_wrong_password', 'Неверный текущий пароль.'));
+      } else if (msg === 'EMAIL_UPDATE_DISABLED') {
+        setUsernameMsg(t('login_update_disabled', 'Смена логина заблокирована настройками Firebase Auth.'));
+      } else {
+        setUsernameMsg(t('login_update_failed', 'Не удалось изменить логин.'));
+      }
+    } finally {
+      setIsUpdatingUsername(false);
+    }
+  };
+
   const handleChangePassword = async () => {
       if (!auth.currentUser || !newPassword) return;
       try {
-          // If password less than 6 chars, let firebase throw auto error to catch
           await updatePassword(auth.currentUser, newPassword);
-          setPasswordMsg("Password updated successfully!");
+          setPasswordMsg(t('password_updated_ok', 'Password updated successfully!'));
           setNewPassword("");
           setTimeout(() => setPasswordMsg(""), 3000);
       } catch (error: any) {
           if (error.code === 'auth/requires-recent-login') {
-              setPasswordMsg("Error: Please log out and log back in to change your password.");
+              setPasswordMsg(t('password_reauth_err', 'Error: Please log out and log back in to change your password.'));
           } else {
-              setPasswordMsg("Failed to update password. Use at least 6 characters.");
+              setPasswordMsg(t('password_weak_err', 'Failed to update password. Use at least 6 characters.'));
           }
       }
   };
@@ -267,113 +352,149 @@ export const Profile = () => {
     isCurrent: false 
   });
 
-  // Stats logic
-  const [stats, setStats] = useState({
+  const [visitedWorkouts, setVisitedWorkouts] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (isOwner || !targetUid) {
+      setVisitedWorkouts([]);
+      return;
+    }
+    let cancelled = false;
+    const fetchVisitedWorkouts = async () => {
+      try {
+        const q = query(collection(db, 'workouts'), where('userId', '==', targetUid));
+        const snapshot = await getDocs(q);
+        if (!cancelled) {
+          setVisitedWorkouts(snapshot.docs.map((d: any) => d.data()));
+        }
+      } catch (err) {
+        console.error('Failed to fetch visited workouts:', err);
+      }
+    };
+    fetchVisitedWorkouts();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOwner, targetUid]);
+
+  const stats = useMemo(() => {
+    const source = isOwner ? ownWorkouts : visitedWorkouts;
+    const empty = {
       total: 0,
+      tonnage: 0,
       first: 'N/A',
       last: 'N/A',
       longest: '0m',
       dailyStreak: 0,
       planStreak: 0,
-      chartData: [] as any[]
-  });
-
-  useEffect(() => {
-    const fetchStats = async () => {
-      if (!targetUid) return;
-      const q = query(
-        collection(db, 'workouts'),
-        where('userId', '==', targetUid)
-      );
-      const snapshot = await getDocs(q);
-      const workouts = snapshot.docs.map((d: any) => d.data());
-      workouts.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-      
-      if (workouts.length > 0) {
-        const firstDate = new Date(workouts[0].date).toLocaleDateString();
-        const lastDate = new Date(workouts[workouts.length - 1].date).toLocaleDateString();
-        const maxDuration = Math.max(...workouts.map((w: any) => parseInt(w.duration) || 0));
-
-        // Streak Aggregation
-        const workoutDates = [...new Set(workouts.map((w: any) => new Date(w.date).toISOString().split('T')[0]))].sort().reverse();
-        
-        // Daily Streak logic
-        let dailyStreak = 0;
-        const today = new Date().toISOString().split('T')[0];
-        const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-        
-        if (workoutDates.includes(today) || workoutDates.includes(yesterday)) {
-           let checkDate = workoutDates.includes(today) ? today : yesterday;
-           let dateIndex = workoutDates.indexOf(checkDate);
-           
-           dailyStreak = 1;
-           for (let i = dateIndex; i < workoutDates.length - 1; i++) {
-              const current = new Date(workoutDates[i] as string);
-              const prev = new Date(workoutDates[i+1] as string);
-              const diff = (current.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24);
-              if (diff === 1) dailyStreak++;
-              else break;
-           }
-        }
-
-        // Plan Streak logic
-        let planStreak = 0;
-        if (daysPlan && daysPlan.length > 0) {
-            const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-            let currentCheck = new Date();
-            let missedPlanDay = false;
-            while (!missedPlanDay) {
-                const dayName = dayNames[currentCheck.getDay()];
-                const dateKey = currentCheck.toISOString().split('T')[0];
-                if (daysPlan.includes(dayName)) {
-                    if (workoutDates.includes(dateKey)) {
-                        planStreak++;
-                    } else if (dateKey !== today) {
-                        missedPlanDay = true;
-                    }
-                }
-                if (missedPlanDay) break;
-                currentCheck.setDate(currentCheck.getDate() - 1);
-                if (planStreak > 1000 || currentCheck.getTime() < new Date(workouts[0].date).getTime() - 86400000) break;
-            }
-        }
-
-        const chartData = workouts.map((w: any) => {
-            let bench = 0, squat = 0, deadlift = 0;
-            w.exercises.forEach((ex: any) => {
-                const name = ex.name.toLowerCase();
-                const maxW = Math.max(...ex.sets.map((s: any) => parseFloat(s.weight) || 0));
-                if (name.includes('bench')) bench = Math.max(bench, maxW);
-                if (name.includes('squat')) squat = Math.max(squat, maxW);
-                if (name.includes('deadlift')) deadlift = Math.max(deadlift, maxW);
-            });
-            return {
-                date: w.date,
-                weight: parseFloat(w.bodyWeight) || null,
-                bench: bench > 0 ? bench : null,
-                squat: squat > 0 ? squat : null,
-                deadlift: deadlift > 0 ? deadlift : null,
-            };
-        });
-
-        setStats({
-          total: workouts.length,
-          first: firstDate,
-          last: lastDate,
-          longest: `${maxDuration}m`,
-          dailyStreak,
-          planStreak,
-          chartData
-        });
-      }
+      chartData: [] as any[],
     };
-    fetchStats();
-  }, [targetUid, daysPlan]);
+    if (!Array.isArray(source) || source.length === 0) return empty;
+
+    const toValidDate = (val: unknown): Date | null => {
+      if (!val) return null;
+      const d = new Date(val as string);
+      return Number.isNaN(d.getTime()) ? null : d;
+    };
+
+    const workouts = [...source].sort((a, b) => {
+      const ta = toValidDate(a.date)?.getTime() || 0;
+      const tb = toValidDate(b.date)?.getTime() || 0;
+      return ta - tb;
+    });
+
+    const firstD = toValidDate(workouts[0]?.date);
+    const lastD = toValidDate(workouts[workouts.length - 1]?.date);
+    const firstDate = firstD ? firstD.toLocaleDateString() : 'N/A';
+    const lastDate = lastD ? lastD.toLocaleDateString() : 'N/A';
+    const maxDuration = Math.max(0, ...workouts.map((w: any) => parseInt(w.duration) || 0));
+    const totalTonnage = calculateTotalTonnage(workouts);
+
+    const workoutDates = [...new Set(
+      workouts
+        .map((w: any) => toValidDate(w.date))
+        .filter((d): d is Date => d !== null)
+        .map((d) => d.toISOString().split('T')[0])
+    )].sort().reverse();
+
+    let dailyStreak = 0;
+    const today = new Date().toISOString().split('T')[0];
+    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+
+    if (workoutDates.includes(today) || workoutDates.includes(yesterday)) {
+      const checkDate = workoutDates.includes(today) ? today : yesterday;
+      const dateIndex = workoutDates.indexOf(checkDate);
+      dailyStreak = 1;
+      for (let i = dateIndex; i < workoutDates.length - 1; i++) {
+        const current = new Date(workoutDates[i] as string);
+        const prev = new Date(workoutDates[i + 1] as string);
+        const diff = (current.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24);
+        if (diff === 1) dailyStreak++;
+        else break;
+      }
+    }
+
+    let planStreak = 0;
+    if (Array.isArray(daysPlan) && daysPlan.length > 0 && workoutDates.length > 0) {
+      const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const currentCheck = new Date();
+      const oldestMs = firstD ? firstD.getTime() : NaN;
+      let missedPlanDay = false;
+      let safety = 0;
+      while (!missedPlanDay && safety < 1500) {
+        safety++;
+        const dayName = dayNames[currentCheck.getDay()];
+        const dateKey = currentCheck.toISOString().split('T')[0];
+        if (daysPlan.includes(dayName)) {
+          if (workoutDates.includes(dateKey)) {
+            planStreak++;
+          } else if (dateKey !== today) {
+            missedPlanDay = true;
+          }
+        }
+        if (missedPlanDay) break;
+        currentCheck.setDate(currentCheck.getDate() - 1);
+        if (planStreak > 1000 || Number.isNaN(oldestMs) || currentCheck.getTime() < oldestMs - 86400000) break;
+      }
+    }
+
+    const chartData = workouts.map((w: any) => {
+      let bench = 0, squat = 0, deadlift = 0;
+      (Array.isArray(w.exercises) ? w.exercises : []).forEach((ex: any) => {
+        const name = (ex?.name || '').toLowerCase();
+        const setsArr = Array.isArray(ex?.sets) ? ex.sets : [];
+        const maxW = Math.max(0, ...setsArr.map((s: any) => parseFloat(s?.weight) || 0));
+        if (name.includes('bench')) bench = Math.max(bench, maxW);
+        if (name.includes('squat')) squat = Math.max(squat, maxW);
+        if (name.includes('deadlift')) deadlift = Math.max(deadlift, maxW);
+      });
+      return {
+        date: w.date,
+        weight: parseFloat(w.bodyWeight) || null,
+        bench: bench > 0 ? bench : null,
+        squat: squat > 0 ? squat : null,
+        deadlift: deadlift > 0 ? deadlift : null,
+      };
+    });
+
+    return {
+      total: workouts.length,
+      tonnage: totalTonnage,
+      first: firstDate,
+      last: lastDate,
+      longest: `${maxDuration}m`,
+      dailyStreak,
+      planStreak,
+      chartData,
+    };
+  }, [isOwner, ownWorkouts, visitedWorkouts, daysPlan]);
+
+  const profileTonnage = formatTonnage(stats.tonnage, i18n.language === 'ru', system === 'imperial');
 
   const experienceYears = new Date().getFullYear() - parseInt(startYear || '0');
   const regDate = displayUser?.createdAt ? new Date(displayUser.createdAt).toLocaleDateString() : "01.01.2024";
 
-  if (loadingProfile) return <div style={{ padding: '2rem', textAlign: 'center' }}>{t('loading', 'Loading Profile...')}</div>;
+  if (loadingProfile) return <div style={{ padding: '2rem', textAlign: 'center' }}>{t('loading_profile', 'Loading Profile...')}</div>;
   if (!displayUser && !isOwner) return <div style={{ padding: '2rem', textAlign: 'center' }}>{t('user_not_found', 'User not found.')}</div>;
 
   return (
@@ -432,11 +553,41 @@ export const Profile = () => {
 
         </div>
 
-        {isOwner && (
-        <button className="btn-secondary" onClick={logout} style={{ color: 'var(--color-danger)', border: 'none', background: 'transparent', alignSelf: 'flex-end', fontSize: '0.875rem' }}>
-          <LogOut size={16} /> {t('logout', 'Logout')}
-        </button>
-        )}
+        {/* Total Workouts & Total Tonnage */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem' }}>
+          <div className="card glass" style={{ padding: '0.9rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div style={{ width: 38, height: 38, borderRadius: '12px', background: 'rgba(59, 130, 246, 0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Dumbbell size={20} color="var(--color-primary)" />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)', fontWeight: 600 }}>
+                {t('total_workouts', 'Всего тренировок')}
+              </div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 800, lineHeight: 1.2 }}>
+                {stats.total}
+              </div>
+            </div>
+          </div>
+
+          <div className="card glass" style={{ padding: '0.9rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div style={{ width: 38, height: 38, borderRadius: '12px', background: 'rgba(16, 185, 129, 0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Weight size={20} color="var(--color-success)" />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)', fontWeight: 600 }}>
+                {t('total_tonnage', 'Общий тоннаж')}
+              </div>
+              <div style={{ fontSize: '1.1rem', fontWeight: 800, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {profileTonnage.main}
+              </div>
+              {profileTonnage.tonsSub && (
+                <div style={{ fontSize: '0.7rem', color: 'var(--color-text-tertiary)', fontWeight: 600 }}>
+                  ≈ {profileTonnage.tonsSub}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
 
       {isEditing && isOwner && (
         <div className="card glass" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -510,9 +661,9 @@ export const Profile = () => {
                <label className="label">{t('theme', 'Theme')}</label>
                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
                  {([
-                   { value: 'light', label: '☀️ Light', gradient: 'linear-gradient(135deg, #f0f2f5 50%, #ffffff 50%)' },
-                   { value: 'dark', label: '🌙 Dark', gradient: 'linear-gradient(135deg, #0f172a 50%, #1e293b 50%)' },
-                   { value: 'system', label: '🖥 Auto', gradient: 'linear-gradient(135deg, #f0f2f5 25%, #ffffff 25%, #ffffff 50%, #0f172a 50%, #0f172a 75%, #1e293b 75%)' }
+                   { value: 'light', label: `☀️ ${t('theme_light', 'Light')}`, gradient: 'linear-gradient(135deg, #f0f2f5 50%, #ffffff 50%)' },
+                   { value: 'dark', label: `🌙 ${t('theme_dark', 'Dark')}`, gradient: 'linear-gradient(135deg, #0f172a 50%, #1e293b 50%)' },
+                   { value: 'system', label: `🖥 ${t('theme_system', 'Auto')}`, gradient: 'linear-gradient(135deg, #f0f2f5 25%, #ffffff 25%, #ffffff 50%, #0f172a 50%, #0f172a 75%, #1e293b 75%)' }
                  ] as const).map(opt => (
                    <button
                      key={opt.value}
@@ -587,21 +738,96 @@ export const Profile = () => {
             {isSaving ? '...' : t('save_changes', 'Save Changes')}
           </button>
 
-          {/* Security Settings */}
-          <div style={{ padding: '1.5rem', border: '1px solid var(--color-border)', marginTop: '2rem', borderRadius: 'var(--radius-md)' }}>
-              <h3 style={{ margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1rem' }}>
-                  Update Password
+          {/* Change Login (Username) */}
+          <div style={{ padding: '1.5rem', border: '1px solid var(--color-border)', marginTop: '1.25rem', borderRadius: 'var(--radius-md)' }}>
+              <h3 style={{ margin: '0 0 0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1rem' }}>
+                  {t('change_login', 'Сменить логин')}
               </h3>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <p style={{ margin: '0 0 0.85rem 0', fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
+                  {t('current_login', 'Текущий логин')}: <strong>@{displayUser?.username}</strong>
+              </p>
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input
+                      type="text"
+                      className="input-field"
+                      style={{ flex: '1 1 180px' }}
+                      placeholder={t('new_login_placeholder', 'Новый логин (a-z, 0-9, _)')}
+                      value={newUsername}
+                      onChange={e => {
+                        setNewUsername(e.target.value.toLowerCase().replace(/\s+/g, ''));
+                        setUsernameMsg('');
+                      }}
+                  />
+                  <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={isUpdatingUsername || usernameStatus === 'taken' || usernameStatus === 'invalid' || usernameStatus === 'same' || !newUsername.trim()}
+                      onClick={handleChangeUsername}
+                  >
+                      {isUpdatingUsername ? '...' : t('save_login', 'Сменить')}
+                  </button>
+              </div>
+
+              {needsReauthForLogin && (
+                <div style={{ marginTop: '0.65rem' }}>
+                  <input
+                    type="password"
+                    className="input-field"
+                    placeholder={t('current_password_placeholder', 'Текущий пароль для подтверждения...')}
+                    value={usernamePassword}
+                    onChange={e => setUsernamePassword(e.target.value)}
+                  />
+                </div>
+              )}
+
+              {usernameStatus === 'checking' && (
+                <p style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', marginTop: '0.45rem' }}>
+                  {t('checking_availability', 'Проверка доступности...')}
+                </p>
+              )}
+              {usernameStatus === 'available' && (
+                <p style={{ fontSize: '0.8rem', color: 'var(--color-success)', fontWeight: 600, marginTop: '0.45rem' }}>
+                  ✓ {t('login_available', 'Логин свободен')}
+                </p>
+              )}
+              {usernameStatus === 'taken' && (
+                <p style={{ fontSize: '0.8rem', color: 'var(--color-danger)', fontWeight: 600, marginTop: '0.45rem' }}>
+                  ✕ {t('login_taken_error', 'Этот логин уже занят.')}
+                </p>
+              )}
+              {usernameStatus === 'invalid' && (
+                <p style={{ fontSize: '0.8rem', color: 'var(--color-warning)', marginTop: '0.45rem' }}>
+                  {t('login_invalid_error', 'От 3 символов: латиница, цифры, . _ -')}
+                </p>
+              )}
+              {usernameStatus === 'same' && (
+                <p style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', marginTop: '0.45rem' }}>
+                  {t('login_same_error', 'Это ваш текущий логин.')}
+                </p>
+              )}
+              {usernameMsg && (
+                <p style={{ fontSize: '0.85rem', color: usernameMsg.includes('успешно') || usernameMsg.includes('success') ? 'var(--color-success)' : 'var(--color-danger)', marginTop: '0.45rem', fontWeight: 600 }}>
+                  {usernameMsg}
+                </p>
+              )}
+          </div>
+
+          {/* Security Settings */}
+          <div style={{ padding: '1.5rem', border: '1px solid var(--color-border)', marginTop: '1rem', borderRadius: 'var(--radius-md)' }}>
+              <h3 style={{ margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1rem' }}>
+                  {t('update_password', 'Update Password')}
+              </h3>
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   <input 
                       type="password" 
                       className="input-field" 
-                      placeholder="New password..." 
+                      style={{ flex: '1 1 180px' }}
+                      placeholder={t('new_password_placeholder', 'New password...')}
                       value={newPassword}
                       onChange={e => setNewPassword(e.target.value)}
                   />
                   <button className="btn-secondary" onClick={handleChangePassword}>
-                      Update
+                      {t('update_btn', 'Update')}
                   </button>
               </div>
               {passwordMsg && <p style={{ fontSize: '0.85rem', color: passwordMsg.includes('Error') || passwordMsg.includes('Failed') ? 'var(--color-danger)' : 'var(--color-success)', marginTop: '0.5rem' }}>{passwordMsg}</p>}
@@ -662,21 +888,21 @@ export const Profile = () => {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
               <div>
                 <label style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>{t('weight', 'Weight')}</label>
-                {isEditing && isOwner ? <input type="number" className="input-field minimal" value={weight} onChange={e=>setWeight(e.target.value)} /> : <div style={{fontWeight: 600, fontSize: '0.875rem'}}>{weight} kg</div>}
+                {isEditing && isOwner ? <input type="number" className="input-field minimal" value={weight} onChange={e=>setWeight(e.target.value)} /> : <div style={{fontWeight: 600, fontSize: '0.875rem'}}>{weight} {system === 'imperial' ? 'lbs' : (i18n.language === 'ru' ? 'кг' : 'kg')}</div>}
               </div>
               <div>
                 <label style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>{t('height', 'Height')}</label>
-                {isEditing && isOwner ? <input type="number" className="input-field minimal" value={height} onChange={e=>setHeight(e.target.value)} /> : <div style={{fontWeight: 600, fontSize: '0.875rem'}}>{height} cm</div>}
+                {isEditing && isOwner ? <input type="number" className="input-field minimal" value={height} onChange={e=>setHeight(e.target.value)} /> : <div style={{fontWeight: 600, fontSize: '0.875rem'}}>{height} {system === 'imperial' ? 'in' : (i18n.language === 'ru' ? 'см' : 'cm')}</div>}
               </div>
               <div>
                 <label style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>{t('gender', 'Gender')}</label>
                 {isEditing && isOwner ? (
                     <select className="input-field minimal" value={gender} onChange={e=>setGender(e.target.value)}>
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Other">Other</option>
+                        <option value="Male">{t('male', 'Male')}</option>
+                        <option value="Female">{t('female', 'Female')}</option>
+                        <option value="Other">{t('other', 'Other')}</option>
                     </select>
-                ) : <div style={{fontWeight: 600, fontSize: '0.875rem'}}>{gender}</div>}
+                ) : <div style={{fontWeight: 600, fontSize: '0.875rem'}}>{t(gender.toLowerCase(), gender)}</div>}
               </div>
             </div>
         </div>
@@ -706,7 +932,7 @@ export const Profile = () => {
                  {isEditing && isOwner ? (
                     <input type="number" className="input-field minimal" value={startYear} onChange={e=>setStartYear(e.target.value)} style={{width: '60px'}} />
                  ) : (
-                    <strong>{experienceYears > 0 ? `${experienceYears} years` : '< 1 year'}</strong>
+                    <strong>{experienceYears > 0 ? `${experienceYears} ${t('years_label', 'years')}` : t('less_than_year', '< 1 year')}</strong>
                  )}
               </div>
               <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem'}}>
@@ -725,6 +951,13 @@ export const Profile = () => {
                   <span style={{color: 'var(--color-text-secondary)'}}>{t('total_workouts', 'Total Sessions')}:</span> 
                   <strong>{stats.total}</strong>
                </div>
+               <div style={{display: 'flex', justifyContent: 'space-between', marginTop: '0.25rem'}}>
+                  <span style={{color: 'var(--color-text-secondary)'}}>{t('total_tonnage', 'Total Tonnage')}:</span> 
+                  <strong>
+                    {profileTonnage.main}
+                    {profileTonnage.tonsSub ? ` (${profileTonnage.tonsSub})` : ''}
+                  </strong>
+               </div>
              </div>
         </div>
       </div>
@@ -735,7 +968,7 @@ export const Profile = () => {
           <MapPin color="var(--color-primary)" size={20} /> {t('my_gyms', 'My Gyms')}
         </h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
-          {gyms.length === 0 && <p style={{ color: 'var(--color-text-tertiary)', fontSize: '0.875rem' }}>No physical gyms visited yet.</p>}
+          {gyms.length === 0 && <p style={{ color: 'var(--color-text-tertiary)', fontSize: '0.875rem' }}>{t('no_gyms_yet', 'No physical gyms visited yet.')}</p>}
           {[...gyms].sort((a,b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()).map(gym => (
             <div key={gym.id} style={{ flex: '1 1 200px', backgroundColor: 'var(--color-bg-input)', padding: '1rem', borderRadius: 'var(--radius-md)', position: 'relative' }}>
               {isOwner && isEditing && (
@@ -748,7 +981,7 @@ export const Profile = () => {
                   {new Date(gym.startDate).toLocaleDateString()} — {gym.isCurrent ? t('present', 'Present') : (gym.endDate ? new Date(gym.endDate).toLocaleDateString() : '...')}
               </p>
               <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>{gym.location}</p>
-              {gym.url && <a href={gym.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.75rem', color: 'var(--color-primary)' }}>Visit Website</a>}
+              {gym.url && <a href={gym.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.75rem', color: 'var(--color-primary)' }}>{t('visit_website', 'Visit Website')}</a>}
             </div>
           ))}
           {isEditing && isOwner && (
@@ -776,7 +1009,7 @@ export const Profile = () => {
                       <label htmlFor="currGym" style={{ fontSize: '0.75rem', cursor: 'pointer' }}>{t('training_here_now', 'Currently training here')}</label>
                   </div>
 
-                  <button className="btn-secondary" style={{alignSelf: 'flex-start', marginTop: '0.5rem'}} onClick={addGym}><Plus size={16}/> Add Experience</button>
+                  <button className="btn-secondary" style={{alignSelf: 'flex-start', marginTop: '0.5rem'}} onClick={addGym}><Plus size={16}/> {t('add_experience', 'Add Experience')}</button>
               </div>
           )}
         </div>
@@ -786,13 +1019,21 @@ export const Profile = () => {
       {(isOwner || (daysPlan.length > 0)) && (
       <div className="card glass" style={{ padding: '1.5rem' }}>
         <h3 style={{ margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Flame color="var(--color-streak-plan)" size={20} /> {isOwner ? 'My Workout Plan' : 'Plan'}
+          <Flame color="var(--color-streak-plan)" size={20} /> {isOwner ? t('my_workout_plan', 'My Workout Plan') : t('plan_label', 'Plan')}
         </h3>
         <p style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)', marginBottom: '1rem' }}>
-          {isOwner ? 'Select the days you plan to workout. Hitting these days will build your Plan Streak!' : 'The days this athlete plans to train.'}
+          {isOwner ? t('plan_desc_owner', 'Select the days you plan to workout. Hitting these days will build your Plan Streak!') : t('plan_desc_visitor', 'The days this athlete plans to train.')}
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-          {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
+          {[
+            { full: 'Monday', shortKey: 'mon_short' },
+            { full: 'Tuesday', shortKey: 'tue_short' },
+            { full: 'Wednesday', shortKey: 'wed_short' },
+            { full: 'Thursday', shortKey: 'thu_short' },
+            { full: 'Friday', shortKey: 'fri_short' },
+            { full: 'Saturday', shortKey: 'sat_short' },
+            { full: 'Sunday', shortKey: 'sun_short' },
+          ].map(({ full: day, shortKey }) => (
             <div 
               key={day}
               className={`btn-secondary ${daysPlan.includes(day) ? 'active' : ''}`}
@@ -802,7 +1043,7 @@ export const Profile = () => {
               }}
               onClick={() => isOwner && isEditing && setDaysPlan(daysPlan.includes(day) ? daysPlan.filter(d => d !== day) : [...daysPlan, day])}
             >
-              {day.slice(0,3)}
+              {t(shortKey, day.slice(0, 3))}
             </div>
           ))}
         </div>
@@ -812,9 +1053,9 @@ export const Profile = () => {
       {/* Custom lists managers */}
       {isEditing && isOwner && (
       <div className="card glass" style={{ padding: '1.5rem' }}>
-        <h3 style={{ margin: '0 0 1rem 0' }}>Manage Auto-complete Templates</h3>
+        <h3 style={{ margin: '0 0 1rem 0' }}>{t('manage_templates', 'Manage Auto-complete Templates')}</h3>
         
-        <label style={{ display: 'block', margin: '1rem 0 0.5rem', fontWeight: 600 }}>Workout Names</label>
+        <label style={{ display: 'block', margin: '1rem 0 0.5rem', fontWeight: 600 }}>{t('workout_names_label', 'Workout Names')}</label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
           {workoutNames.map(name => (
             <span key={name} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', backgroundColor: 'var(--color-bg-input)', padding: '0.25rem 0.75rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', fontSize: '0.875rem' }}>
@@ -832,14 +1073,14 @@ export const Profile = () => {
           <input 
             type="text" 
             className="input-field" 
-            placeholder="New Workout Name..." 
+            placeholder={t('new_workout_name_placeholder', 'New Workout Name...')}
             value={newWorkoutName}
             onChange={e => setNewWorkoutName(e.target.value)}
           />
           <button className="btn-primary" onClick={addWorkoutName}><Plus size={16}/></button>
         </div>
 
-        <label style={{ display: 'block', margin: '2rem 0 0.5rem', fontWeight: 600 }}>Supplements</label>
+        <label style={{ display: 'block', margin: '2rem 0 0.5rem', fontWeight: 600 }}>{t('supplements_label', 'Supplements')}</label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
           {supplements.map(supp => (
             <span key={supp} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', backgroundColor: 'var(--color-bg-input)', padding: '0.25rem 0.75rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', fontSize: '0.875rem' }}>
@@ -857,14 +1098,14 @@ export const Profile = () => {
           <input 
             type="text" 
             className="input-field" 
-            placeholder="New Supplement..." 
+            placeholder={t('new_supplement_placeholder', 'New Supplement...')}
             value={newSupp}
             onChange={e => setNewSupp(e.target.value)}
           />
           <button className="btn-primary" onClick={addSupp}><Plus size={16}/></button>
         </div>
 
-        <label style={{ display: 'block', margin: '2rem 0 0.5rem', fontWeight: 600 }}>Exercises</label>
+        <label style={{ display: 'block', margin: '2rem 0 0.5rem', fontWeight: 600 }}>{t('exercises_label', 'Exercises')}</label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
           {exerciseNames.map(ex => (
             <span key={ex} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', backgroundColor: 'var(--color-bg-input)', padding: '0.25rem 0.75rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', fontSize: '0.875rem' }}>
@@ -882,7 +1123,7 @@ export const Profile = () => {
           <input 
             type="text" 
             className="input-field" 
-            placeholder="New Exercise..." 
+            placeholder={t('new_exercise_placeholder', 'New Exercise...')}
             value={newExerciseName}
             onChange={e => setNewExerciseName(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && addExerciseName()}
@@ -891,6 +1132,28 @@ export const Profile = () => {
         </div>
 
       </div>
+      )}
+
+      {isOwner && (
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '0.25rem' }}>
+          <button
+            className="btn-secondary"
+            onClick={logout}
+            style={{
+              width: '100%',
+              padding: '0.85rem 1.25rem',
+              borderRadius: 'var(--radius-lg)',
+              color: 'var(--color-danger)',
+              borderColor: 'rgba(239, 68, 68, 0.28)',
+              background: 'rgba(239, 68, 68, 0.06)',
+              fontWeight: 700,
+              fontSize: '0.95rem',
+              justifyContent: 'center',
+            }}
+          >
+            <LogOut size={18} /> {t('logout', 'Logout')}
+          </button>
+        </div>
       )}
 
     </div>

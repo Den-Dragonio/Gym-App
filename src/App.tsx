@@ -35,7 +35,9 @@ function App() {
           <Route path="social" element={<Social />} />
           <Route path="profile" element={<Profile />} />
           <Route path="profile/:uid" element={<Profile />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>
   );

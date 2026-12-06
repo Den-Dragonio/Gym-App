@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { LogIn } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 export const Login = () => {
+  const { t } = useTranslation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -46,13 +48,13 @@ export const Login = () => {
           </div>
         </div>
         
-        <h2 style={{ textAlign: 'center', margin: '0 0 2rem 0' }}>Login</h2>
+        <h2 style={{ textAlign: 'center', margin: '0 0 2rem 0' }}>{t('login', 'Login')}</h2>
         
         {error && <div style={{ backgroundColor: 'var(--color-danger)', color: 'white', padding: '0.75rem', borderRadius: '0.5rem', marginBottom: '1rem', fontSize: '0.875rem' }}>{error}</div>}
 
         <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>Username</label>
+            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>{t('username_label', 'Username')}</label>
             <input 
               type="text" 
               className="input-field" 
@@ -64,7 +66,7 @@ export const Login = () => {
           </div>
           
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>Password</label>
+            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>{t('password_label', 'Password')}</label>
             <input 
               type="password" 
               className="input-field" 
@@ -76,12 +78,12 @@ export const Login = () => {
           </div>
           
           <button type="submit" className="btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '0.75rem', fontSize: '1rem' }}>
-            Login
+            {t('login', 'Login')}
           </button>
         </form>
 
         <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
-          Don't have an account? <Link to="/register" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>Create User</Link>
+          {t('no_account', "Don't have an account?")} <Link to="/register" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>{t('create_user', 'Create User')}</Link>
         </p>
       </div>
     </div>

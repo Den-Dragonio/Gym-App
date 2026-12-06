@@ -6,13 +6,16 @@ import { SettingsProvider } from './contexts/SettingsContext.tsx';
 import './i18n/config.ts';
 
 import { AuthProvider } from './contexts/AuthContext.tsx';
+import { WorkoutsProvider } from './contexts/WorkoutsContext.tsx';
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AuthProvider>
-      <SettingsProvider>
-        <App />
-      </SettingsProvider>
+      <WorkoutsProvider>
+        <SettingsProvider>
+          <App />
+        </SettingsProvider>
+      </WorkoutsProvider>
     </AuthProvider>
   </React.StrictMode>,
 );

@@ -10,12 +10,18 @@ import { useSettings } from '../contexts/SettingsContext';
 import { collection, addDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { getUserDocument, updateWorkout } from '../firebase/db';
+import {
+  addMinutesToHHMM,
+  diffMinutesHHMM,
+  parseHHMM,
+  resolveWorkoutTimes,
+} from '../utils/timeUtils';
 
 const DEFAULT_WORKOUT_NAMES = ['Split', 'Full Body', 'Cardio', 'Chest & Triceps', 'Back & Biceps', 'Leg Day', 'Dancing', 'Boxing', 'Basketball', 'Football', 'Tennis', 'Swimming', 'Yoga', 'Pilates'];
 const DEFAULT_EXERCISES = ['Bench Press', 'Squat', 'Deadlift', 'Pull-up', 'Push-up', 'Bicep Curl', 'Sprint', 'Leg Press'];
 const DEFAULT_SUPPLEMENTS = ['Magnesium', 'Collagen', 'Vitamin B', 'Vitamin C', 'BCAA', 'Whey Protein', 'Arginine'];
 
-type RirTag = 'warmup' | 'approx' | 'rir_2_3' | 'till_failure' | 'failure' | 'cheating';
+type RirTag = 'warmup' | 'approx' | 'rir_2_3' | 'rir_1' | 'till_failure' | 'failure' | 'cheating';
 
 interface SetDetails {
   id: string;
@@ -53,6 +59,7 @@ const TAG_COLOR_MAP: Record<string, string> = {
   warmup: 'rgba(59, 130, 246, 0.4)',      // Blue
   approx: 'rgba(148, 163, 184, 0.4)',      // Gray/Slate
   rir_2_3: 'rgba(34, 197, 94, 0.4)',      // Green
+  rir_1: 'rgba(20, 184, 166, 0.4)',       // Teal (RIR 1)
   till_failure: 'rgba(234, 179, 8, 0.4)',  // Yellow/Orange (&)
   failure: 'rgba(239, 68, 68, 0.4)',       // Red (&&)
   cheating: 'rgba(168, 85, 247, 0.4)'      // Purple (ch)
@@ -85,12 +92,18 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
   const { t, i18n } = useTranslation();
   const { currentUser } = useAuth();
   const { formatDate } = useSettings();
-  const unit = i18n.language === 'uk' ? 'кг' : 'kg';
+  const unit = i18n.language === 'ru' ? 'кг' : 'kg';
   
+  const resolvedInitialTimes = initialData
+    ? resolveWorkoutTimes(initialData)
+    : { startTime: '', endTime: '' };
+
   const [workoutName, setWorkoutName] = useState(initialData?.type || '');
   const [bodyWeight, setBodyWeight] = useState(initialData?.bodyWeight || '');
   const [showWorkoutDropdown, setShowWorkoutDropdown] = useState(false);
   const [durationStr, setDurationStr] = useState(initialData?.duration || ''); 
+  const [startTimeStr, setStartTimeStr] = useState(resolvedInitialTimes.startTime);
+  const [endTimeStr, setEndTimeStr] = useState(resolvedInitialTimes.endTime);
   const [notes, setNotes] = useState(initialData?.notes || '');
   
   const [selectedSupplements, setSelectedSupplements] = useState<string[]>(initialData?.supplements || []);
@@ -145,7 +158,7 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [onClose]);
 
   const addRow = () => {
     const id = Date.now().toString();
@@ -334,13 +347,58 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
     setSuppDropdownOpen(false);
   };
 
+  const handleStartTimeChange = (val: string) => {
+    setStartTimeStr(val);
+    if (val && endTimeStr) {
+      const diff = diffMinutesHHMM(val, endTimeStr);
+      if (diff !== null) setDurationStr(String(diff));
+    } else if (val && durationStr) {
+      const dur = parseInt(durationStr, 10);
+      if (!Number.isNaN(dur) && dur > 0) {
+        const computedEnd = addMinutesToHHMM(val, dur);
+        if (computedEnd) setEndTimeStr(computedEnd);
+      }
+    }
+  };
+
+  const handleEndTimeChange = (val: string) => {
+    setEndTimeStr(val);
+    if (startTimeStr && val) {
+      const diff = diffMinutesHHMM(startTimeStr, val);
+      if (diff !== null) setDurationStr(String(diff));
+    }
+  };
+
+  const handleDurationChange = (val: string) => {
+    setDurationStr(val);
+    const dur = parseInt(val, 10);
+    if (startTimeStr && !Number.isNaN(dur) && dur >= 0) {
+      const computedEnd = addMinutesToHHMM(startTimeStr, dur);
+      if (computedEnd) setEndTimeStr(computedEnd);
+    }
+  };
+
   const handleSave = async () => {
      if (!currentUser?.uid) return;
+     const baseDate = new Date(initialData?.date || date.toISOString());
+     const parsedStart = parseHHMM(startTimeStr);
+     if (parsedStart && !Number.isNaN(baseDate.getTime())) {
+       baseDate.setHours(parsedStart.hh, parsedStart.mm, 0, 0);
+     }
+
+     let computedDuration = durationStr;
+     if (!computedDuration && startTimeStr && endTimeStr) {
+       const diff = diffMinutesHHMM(startTimeStr, endTimeStr);
+       if (diff !== null) computedDuration = String(diff);
+     }
+
      const workoutData = {
         userId: currentUser.uid,
-        date: initialData?.date || date.toISOString(),
+        date: !Number.isNaN(baseDate.getTime()) ? baseDate.toISOString() : (initialData?.date || date.toISOString()),
         type: workoutName,
-        duration: durationStr,
+        duration: computedDuration,
+        startTime: startTimeStr,
+        endTime: endTimeStr,
         bodyWeight: bodyWeight,
         supplements: selectedSupplements,
         notes: notes,
@@ -355,6 +413,7 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
           const docRef = await addDoc(collection(db, 'workouts'), workoutData);
           if (onSuccess) onSuccess({ id: docRef.id, ...workoutData });
        }
+       window.dispatchEvent(new CustomEvent('workout-saved'));
        onClose();
      } catch (err) {
        console.error(err);
@@ -403,7 +462,7 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
              <span style={{ fontSize: '0.875rem', color: 'var(--color-primary)', fontWeight: 600 }}>{formatDate(date.toISOString())}</span>
              <h2>{initialData ? t('edit_workout', 'Edit Workout') : t('log_workout', 'Log Workout')}</h2>
           </div>
-          <button className="icon-btn" onClick={onClose} style={{ transform: 'scale(1.2)' }}>&times;</button>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button>
         </div>
 
         <div className="form-body no-scroll-wrapper">
@@ -413,7 +472,7 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
                 <input 
                     type="text" 
                     className="input-field header-input minimal" 
-                    placeholder="Workout Type (e.g. Cardio, Chest...)"
+                    placeholder={t('workout_type_placeholder', 'Workout Type (e.g. Cardio, Chest...)')}
                     value={workoutName}
                     onFocus={() => setShowWorkoutDropdown(true)}
                     onBlur={() => setTimeout(() => setShowWorkoutDropdown(false), 200)}
@@ -436,31 +495,53 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
                     <input 
                       type="number" 
                       className="minimal" 
-                      style={{width: '60px', background: 'transparent', textAlign: 'center', fontSize: '1.25rem', fontWeight: 'bold'}} 
+                      style={{width: '52px', background: 'transparent', textAlign: 'center', fontSize: '1.1rem', fontWeight: 'bold'}} 
                       placeholder="—"
                       value={durationStr} 
-                      onChange={e => setDurationStr(e.target.value)} 
+                      onChange={e => handleDurationChange(e.target.value)} 
                     />
-                    <span style={{color: 'var(--color-text-secondary)', fontSize: '0.875rem'}}>min</span>
+                    <span style={{color: 'var(--color-text-secondary)', fontSize: '0.82rem'}}>{t('min_short', 'min')}</span>
+                </div>
+
+                <div className="workout-time-range">
+                  <label className="workout-time-chip" title={t('start_time', 'Start')}>
+                    <span className="workout-time-label">{t('start_time', 'Начало')}</span>
+                    <input
+                      type="time"
+                      className="minimal workout-time-input"
+                      value={startTimeStr}
+                      onChange={e => handleStartTimeChange(e.target.value)}
+                    />
+                  </label>
+                  <span style={{ color: 'var(--color-text-tertiary)', fontWeight: 700 }}>–</span>
+                  <label className="workout-time-chip" title={t('end_time', 'End')}>
+                    <span className="workout-time-label">{t('end_time', 'Конец')}</span>
+                    <input
+                      type="time"
+                      className="minimal workout-time-input"
+                      value={endTimeStr}
+                      onChange={e => handleEndTimeChange(e.target.value)}
+                    />
+                  </label>
                 </div>
                 
-                <div className="workout-duration-container" style={{marginLeft: '0.5rem'}} title="Current Bodyweight">
+                <div className="workout-duration-container" title="Current Bodyweight">
                     <span>⚖️</span>
                     <input 
                       type="text" 
                       className="minimal" 
-                      style={{width: '80px', background: 'transparent', textAlign: 'center', fontSize: '1.25rem', fontWeight: 'bold'}} 
+                      style={{width: '62px', background: 'transparent', textAlign: 'center', fontSize: '1.1rem', fontWeight: 'bold'}} 
                       value={bodyWeight} 
                       onChange={e => setBodyWeight(validateWeight(e.target.value))} 
                     />
-                    <span style={{color: 'var(--color-text-secondary)', fontSize: '0.875rem'}}>{unit}</span>
+                    <span style={{color: 'var(--color-text-secondary)', fontSize: '0.82rem'}}>{unit}</span>
                 </div>
             </div>
 
             <div className="supplements-section" style={{ justifyContent: 'flex-start' }}>
               <div style={{ position: 'relative' }}>
                 <button className="btn-secondary add-supp-btn" onClick={() => setSuppDropdownOpen(!suppDropdownOpen)}>
-                  + Supps <ChevronDown size={14} />
+                  {t('add_supps', '+ Supps')} <ChevronDown size={14} />
                 </button>
                 {suppDropdownOpen && (
                   <div className="supp-dropdown glass">

@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { UserPlus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 export const Register = () => {
+  const { t } = useTranslation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -36,8 +38,8 @@ export const Register = () => {
     try {
       await register(username.toLowerCase(), password);
       navigate('/');
-    } catch (err: any) {
-      const code = err.code;
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
       if (code === 'auth/email-already-in-use') {
          setError('This username is already taken. Try another!');
       } else if (code === 'auth/weak-password') {
@@ -61,13 +63,13 @@ export const Register = () => {
           </div>
         </div>
         
-        <h2 style={{ textAlign: 'center', margin: '0 0 2rem 0' }}>Register New User</h2>
+        <h2 style={{ textAlign: 'center', margin: '0 0 2rem 0' }}>{t('register_title', 'Register New User')}</h2>
         
         {error && <div style={{ backgroundColor: 'var(--color-danger)', color: 'white', padding: '0.75rem', borderRadius: '0.5rem', marginBottom: '1rem', fontSize: '0.875rem' }}>{error}</div>}
 
         <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>Unique Username</label>
+            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>{t('unique_username', 'Unique Username')}</label>
             <input 
               type="text" 
               className="input-field" 
@@ -79,7 +81,7 @@ export const Register = () => {
           </div>
           
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>Password</label>
+            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>{t('password_label', 'Password')}</label>
             <input 
               type="password" 
               className="input-field" 
@@ -91,7 +93,7 @@ export const Register = () => {
           </div>
 
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>Confirm Password</label>
+            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>{t('confirm_password', 'Confirm Password')}</label>
             <input 
               type="password" 
               className="input-field" 
@@ -103,12 +105,12 @@ export const Register = () => {
           </div>
           
           <button type="submit" className="btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '0.75rem', fontSize: '1rem' }}>
-            Register
+            {t('register', 'Register')}
           </button>
         </form>
 
         <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
-          Already have a handle? <Link to="/login" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>Login</Link>
+          {t('have_account', 'Already have a handle?')} <Link to="/login" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>{t('login', 'Login')}</Link>
         </p>
       </div>
     </div>
