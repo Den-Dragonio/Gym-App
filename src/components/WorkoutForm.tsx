@@ -28,9 +28,10 @@ interface SetDetails {
   weight: string; 
   reps: string;
   tags: RirTag[];
+  comment?: string;
 }
 
-type SetField = 'weight' | 'reps' | 'tags';
+type SetField = 'weight' | 'reps' | 'tags' | 'comment';
 
 interface ExerciseRow {
   id: string;
@@ -135,7 +136,8 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
             ...row,
             sets: row.sets.map((s: any) => ({
                 ...s,
-                tags: s.tags || (s.rirColor ? [oldColorToTag(s.rirColor)] : [])
+                tags: s.tags || (s.rirColor ? [oldColorToTag(s.rirColor)] : []),
+                comment: s.comment || '',
             }))
         }));
     }
@@ -267,7 +269,7 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
           children: r.children.map(c => {
             if (c.id === childId) {
               const lastSet = c.sets[c.sets.length - 1];
-              return { ...c, sets: [...c.sets, { id: Date.now().toString(), weight: lastSet?.weight || '', reps: lastSet?.reps || '', tags: lastSet?.tags || [] }] };
+              return { ...c, sets: [...c.sets, { id: Date.now().toString(), weight: lastSet?.weight || '', reps: lastSet?.reps || '', tags: lastSet?.tags || [], comment: '' }] };
             }
             return c;
           })
@@ -324,7 +326,7 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
     setRows(rows.map(r => {
       if (r.id === rowId) {
         const lastSet = r.sets[r.sets.length - 1];
-        return { ...r, sets: [...r.sets, { id: Date.now().toString(), weight: lastSet ? lastSet.weight : '', reps: lastSet ? lastSet.reps : '', tags: lastSet ? lastSet.tags : [] }] };
+        return { ...r, sets: [...r.sets, { id: Date.now().toString(), weight: lastSet ? lastSet.weight : '', reps: lastSet ? lastSet.reps : '', tags: lastSet ? lastSet.tags : [], comment: '' }] };
       }
       return r;
     }));
@@ -420,36 +422,54 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
      }
   };
 
-  // Render a set box (shared)
+  // Render a set row ("ёлочкой" vertical stack with inline comment)
   const renderSetBox = (set: SetDetails, sIdx: number, onUpdate: (setId: string, field: SetField, value: any) => void, onRemove: (setId: string) => void) => (
-    <div key={set.id} className="set-box" style={{ background: getSetBoxBackground(set.tags) }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center', marginBottom: '0.25rem' }}>
-        <span className="set-label">S{sIdx+1}</span>
-        <button className="del-set" onClick={() => onRemove(set.id)}>&times;</button>
+    <div
+      key={set.id}
+      className="set-box set-box-tree"
+      style={{
+        background: getSetBoxBackground(set.tags),
+        ['--tree-indent' as string]: `${Math.min(sIdx, 5) * 10}px`,
+      }}
+    >
+      <div className="set-main-line">
+        <span className="set-label">#{sIdx + 1}</span>
+        <div className="set-inputs">
+          <input type="text" className="weight-input" placeholder={unit} value={set.weight} onChange={(e) => onUpdate(set.id, 'weight', e.target.value)} />
+          <span className="set-divider">×</span>
+          <input type="text" className="reps-input" placeholder="rps" value={set.reps} onChange={(e) => onUpdate(set.id, 'reps', e.target.value)} />
+        </div>
+        <div className="set-tags-grid">
+          {[
+            { id: 'warmup', label: 'R', color: 'warmup', title: 'Warmup / Разминка (R)' },
+            { id: 'approx', label: '~', color: 'approx', title: 'Approx / Примерно' },
+            { id: 'rir_2_3', label: '@', color: 'rir-2-3', title: 'RIR 2-3' },
+            { id: 'till_failure', label: '&', color: 'till-failure', title: 'Until Failure / До отказа' },
+            { id: 'failure', label: '&&', color: 'failure', title: 'Beyond Failure / Отказ' },
+            { id: 'cheating', label: 'ch', color: 'cheating', title: 'Cheat / Читинг' }
+          ].map(tag => (
+            <button 
+              key={tag.id}
+              type="button"
+              title={tag.title}
+              className={`tag-btn tag-${tag.color} ${set.tags.includes(tag.id as RirTag) ? 'active' : ''}`}
+              onClick={() => onUpdate(set.id, 'tags', tag.id)}
+            >
+              {tag.label}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="del-set" onClick={() => onRemove(set.id)} title={t('delete', 'Delete')}>&times;</button>
       </div>
-      <div className="set-inputs">
-        <input type="text" className="weight-input" placeholder={unit} value={set.weight} onChange={(e) => onUpdate(set.id, 'weight', e.target.value)} />
-        <span className="set-divider">×</span>
-        <input type="text" className="reps-input" placeholder="rps" value={set.reps} onChange={(e) => onUpdate(set.id, 'reps', e.target.value)} />
-      </div>
-      <div className="set-tags-grid">
-         {[
-           { id: 'warmup', label: 'W', color: 'warmup', title: 'Warmup / Разминка' },
-           { id: 'approx', label: '~', color: 'approx', title: 'Approx / Примерно' },
-           { id: 'rir_2_3', label: '@', color: 'rir-2-3', title: 'RIR 2-3' },
-           { id: 'till_failure', label: '&', color: 'till-failure', title: 'Until Failure / До отказа' },
-           { id: 'failure', label: '&&', color: 'failure', title: 'Beyond Failure / Отказ' },
-           { id: 'cheating', label: 'ch', color: 'cheating', title: 'Cheat / Читинг' }
-         ].map(tag => (
-           <button 
-             key={tag.id}
-             title={tag.title}
-             className={`tag-btn tag-${tag.color} ${set.tags.includes(tag.id as RirTag) ? 'active' : ''}`}
-             onClick={() => onUpdate(set.id, 'tags', tag.id)}
-           >
-             {tag.label}
-           </button>
-         ))}
+      <div className="set-comment-row">
+        <MessageSquare size={12} color="var(--color-text-tertiary)" style={{ flexShrink: 0 }} />
+        <input
+          type="text"
+          className="set-comment-input"
+          placeholder={t('set_comment_placeholder', 'Комментарий к подходу...')}
+          value={set.comment || ''}
+          onChange={(e) => onUpdate(set.id, 'comment', e.target.value)}
+        />
       </div>
     </div>
   );
@@ -597,20 +617,22 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
                     )}
                   </div>
 
-                  {/* Row 2: Sets + action buttons */}
+                  {/* Row 2: Sets stacked vertically ("ёлочкой") + action buttons */}
                   <div className="exercise-sets-row" style={{ paddingLeft: '2rem' }}>
                     {row.sets.map((set, sIdx) => renderSetBox(set, sIdx, (setId, field, value) => updateSet(row.id, setId, field, value), (setId) => removeSetFromRow(row.id, setId)))}
                     
-                    {/* Drop marker after last set */}
-                    {row.dropped && <span className="drop-marker" title={t('dropped', 'Dropped')}>✕</span>}
-                    
-                    <button className="add-set-mini" onClick={() => addSetToRow(row.id)} title="Add Set">+</button>
-                    <button className="action-btn-mini swap-btn" onClick={() => addSwap(row.id)} title={t('swap_exercise', 'Switch Exercise')} disabled={getSwapDepth(row) >= 5}>
-                      <ArrowRight size={16} />
-                    </button>
-                    <button className={`action-btn-mini drop-btn ${row.dropped ? 'drop-active' : ''}`} onClick={() => toggleDrop(row.id)} title={t('drop_exercise', 'Drop Exercise')}>
-                      <X size={16} />
-                    </button>
+                    <div className="sets-actions-bar">
+                      {row.dropped && <span className="drop-marker" title={t('dropped', 'Dropped')}>✕</span>}
+                      <button type="button" className="add-set-mini" onClick={() => addSetToRow(row.id)} title={t('add_set', 'Add Set')}>
+                        + {t('add_set', 'Подход')}
+                      </button>
+                      <button type="button" className="action-btn-mini swap-btn" onClick={() => addSwap(row.id)} title={t('swap_exercise', 'Switch Exercise')} disabled={getSwapDepth(row) >= 5}>
+                        <ArrowRight size={16} />
+                      </button>
+                      <button type="button" className={`action-btn-mini drop-btn ${row.dropped ? 'drop-active' : ''}`} onClick={() => toggleDrop(row.id)} title={t('drop_exercise', 'Drop Exercise')}>
+                        <X size={16} />
+                      </button>
+                    </div>
                   </div>
 
                   {/* Swap children (indented sub-exercises) */}
@@ -634,7 +656,9 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
                         </div>
                         <div className="exercise-sets-row">
                           {child.sets.map((set, sIdx) => renderSetBox(set, sIdx, (setId, field, value) => updateChildSet(row.id, child.id, setId, field, value), (setId) => removeSetFromChild(row.id, child.id, setId)))}
-                          <button className="add-set-mini" onClick={() => addSetToChild(row.id, child.id)} title="Add Set">+</button>
+                          <div className="sets-actions-bar">
+                            <button type="button" className="add-set-mini" onClick={() => addSetToChild(row.id, child.id)} title={t('add_set', 'Add Set')}>+ {t('add_set', 'Подход')}</button>
+                          </div>
                         </div>
                         <div className="exercise-note-row" style={{ opacity: child.notes ? 1 : 0.5, paddingLeft: 0 }}>
                           <MessageSquare size={12} color="var(--color-primary)" />

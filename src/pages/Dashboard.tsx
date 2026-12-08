@@ -3,10 +3,10 @@ import { CalendarWidget } from '../components/CalendarWidget';
 import { useTranslation } from 'react-i18next';
 import { Flame, Target } from 'lucide-react';
 import { format } from 'date-fns';
-import { enUS, ru } from 'date-fns/locale';
 import { WorkoutForm } from '../components/WorkoutForm';
 import { WorkoutSummary } from '../components/WorkoutSummary';
 import { useAuth } from '../contexts/AuthContext';
+import { useSettings } from '../contexts/SettingsContext';
 import { useWorkouts } from '../contexts/WorkoutsContext';
 import { deleteWorkout } from '../firebase/db';
 import { resolveWorkoutTimes } from '../utils/timeUtils';
@@ -18,8 +18,8 @@ const toSafeDate = (val: unknown): Date | null => {
 };
 
 export const Dashboard = () => {
-  const { t, i18n } = useTranslation();
-  const dateLocale = i18n.language === 'ru' ? ru : enUS;
+  const { t } = useTranslation();
+  const { formatDate } = useSettings();
   const { currentUser } = useAuth();
   const { workouts: allWorkouts, refreshWorkouts } = useWorkouts();
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -166,7 +166,7 @@ export const Dashboard = () => {
 
         <div className="card glass" style={{ padding: '1rem 1.25rem' }}>
           <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>
-            {t('workouts_for', { date: format(selectedDate, 'd MMM yyyy', { locale: dateLocale }) })}
+            {t('workouts_for', { date: formatDate(selectedDate.toISOString()) })}
           </h2>
           
           {selectedWorkout ? (

@@ -42,7 +42,7 @@ export interface ParseWorkoutsResult {
 const mapTagToken = (raw: string): ImportRirTag | null => {
   const token = raw.trim().toLowerCase().replace(/\s+/g, '');
   if (!token) return null;
-  if (token === 'w' || token === 'warmup' || token === 'разминка') return 'warmup';
+  if (token === 'r' || token === 'р' || token === 'w' || token === 'warmup' || token === 'разминка') return 'warmup';
   if (token === '~' || token === 'approx' || token === 'примерно') return 'approx';
   if (
     token === '@' ||
@@ -281,7 +281,7 @@ export const AI_IMPORT_PROMPT = `Преобразуй мои записи о т�
 4. Правила записи подходов (через запятую):
    - Формат подхода: ВЕСxПОВТОРЫ (латинская x, вес с точкой, для упражнений со своим весом пиши 0x12).
    - Тег ощущения/RIR пишется в квадратных скобках после подхода (можно несколько через запятую):
-     [W] — разминка
+     [R] — разминка
      [~] — примерно / не точно
      [RIR3] или [RIR2] — запас 2–3 повторения
      [RIR1] — запас 1 повторение
@@ -300,7 +300,7 @@ TYPE: Грудь и Трицепс
 BODYWEIGHT: 81.5
 NOTES: Отличный памп, плечо не беспокоило
 EXERCISES:
-- Жим лёжа | 60x12 [W], 80x10 [RIR2], 85x8 [RIR1], 85x7 [RIR0] | Пауза внизу
+- Жим лёжа | 60x12 [R], 80x10 [RIR2], 85x8 [RIR1], 85x7 [RIR0] | Пауза внизу
 - Жим гантелей под углом | 30x10 [RIR2], 30x9 [RIR1]
 - Брусья | 0x15 [RIR1], 10x10 [RIR0]
 ===

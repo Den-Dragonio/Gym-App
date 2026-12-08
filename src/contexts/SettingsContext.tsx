@@ -5,8 +5,16 @@ import { useAuth } from './AuthContext';
 export type Theme = 'light' | 'dark' | 'system';
 export type Accent = 'blue' | 'green' | 'purple' | 'orange' | 'pink' | 'cyan' | 'red';
 export type MeasurementSystem = 'metric' | 'imperial';
-export type Language = 'en' | 'ru';
-export type DateFormat = 'dd/mm/yyyy' | 'mm/dd/yyyy';
+export type Language = 'en' | 'ru' | 'uk' | 'fr' | 'nl' | 'de';
+export type DateFormat =
+  | 'dd.mm.yyyy'
+  | 'dd/mm/yyyy'
+  | 'mm/dd/yyyy'
+  | 'mm.dd.yyyy'
+  | 'dd.mm.yy'
+  | 'dd/mm/yy'
+  | 'mm/dd/yy'
+  | 'mm.dd.yy';
 
 interface SettingsContextType {
   theme: Theme;
@@ -34,7 +42,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [accent, setAccent] = useState<Accent>(() => {
     return (localStorage.getItem('accent') as Accent) || 'blue';
   });
-  
+
   const [system, setSystem] = useState<MeasurementSystem>(() => {
     return (localStorage.getItem('system') as MeasurementSystem) || 'metric';
   });
@@ -44,7 +52,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   });
 
   const [dateFormat, setDateFormat] = useState<DateFormat>(() => {
-    return (localStorage.getItem('dateFormat') as DateFormat) || 'dd/mm/yyyy';
+    return (localStorage.getItem('dateFormat') as DateFormat) || 'dd.mm.yyyy';
   });
 
   // Sync settings from current user profile when it loads
@@ -60,21 +68,21 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     const applyTheme = (t: Theme) => {
-        let actualTheme = t;
-        if (t === 'system') {
-            actualTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        document.documentElement.setAttribute('data-theme', actualTheme);
+      let actualTheme = t;
+      if (t === 'system') {
+        actualTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', actualTheme);
     };
 
     applyTheme(theme);
     localStorage.setItem('theme', theme);
 
     if (theme === 'system') {
-        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-        const handleChange = () => applyTheme('system');
-        mediaQuery.addEventListener('change', handleChange);
-        return () => mediaQuery.removeEventListener('change', handleChange);
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const handleChange = () => applyTheme('system');
+      mediaQuery.addEventListener('change', handleChange);
+      return () => mediaQuery.removeEventListener('change', handleChange);
     }
   }, [theme]);
 
@@ -88,7 +96,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [system]);
 
   useEffect(() => {
-    i18n.changeLanguage(language);
+    const activeI18nLang = language === 'ru' || language === 'en' ? language : 'en';
+    i18n.changeLanguage(activeI18nLang);
     localStorage.setItem('language', language);
   }, [language]);
 
@@ -99,20 +108,52 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const formatDate = (dateStr: string): string => {
     try {
       const d = new Date(dateStr);
+      if (Number.isNaN(d.getTime())) return dateStr;
       const day = String(d.getDate()).padStart(2, '0');
       const month = String(d.getMonth() + 1).padStart(2, '0');
-      const year = d.getFullYear();
-      if (dateFormat === 'mm/dd/yyyy') {
-        return `${month}/${day}/${year}`;
+      const year4 = String(d.getFullYear());
+      const year2 = year4.slice(-2);
+
+      switch (dateFormat) {
+        case 'dd/mm/yyyy':
+          return `${day}/${month}/${year4}`;
+        case 'mm/dd/yyyy':
+          return `${month}/${day}/${year4}`;
+        case 'mm.dd.yyyy':
+          return `${month}.${day}.${year4}`;
+        case 'dd.mm.yy':
+          return `${day}.${month}.${year2}`;
+        case 'dd/mm/yy':
+          return `${day}/${month}/${year2}`;
+        case 'mm/dd/yy':
+          return `${month}/${day}/${year2}`;
+        case 'mm.dd.yy':
+          return `${month}.${day}.${year2}`;
+        case 'dd.mm.yyyy':
+        default:
+          return `${day}.${month}.${year4}`;
       }
-      return `${day}.${month}.${year}`;
     } catch {
       return dateStr;
     }
   };
 
   return (
-    <SettingsContext.Provider value={{ theme, setTheme, accent, setAccent, system, setSystem, language, setLanguage, dateFormat, setDateFormat, formatDate }}>
+    <SettingsContext.Provider
+      value={{
+        theme,
+        setTheme,
+        accent,
+        setAccent,
+        system,
+        setSystem,
+        language,
+        setLanguage,
+        dateFormat,
+        setDateFormat,
+        formatDate,
+      }}
+    >
       {children}
     </SettingsContext.Provider>
   );

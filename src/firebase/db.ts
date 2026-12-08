@@ -34,11 +34,28 @@ export const getUserDocument = async (uid: string) => {
   return null;
 };
 
+const stripUndefined = (val: unknown): unknown => {
+  if (Array.isArray(val)) {
+    return val.map(stripUndefined);
+  }
+  if (val && typeof val === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefined(v);
+      }
+    }
+    return out;
+  }
+  return val;
+};
+
 export const updateUserProfile = async (uid: string, updates: any) => {
   if (!uid) return;
   try {
     const userRef = doc(db, 'users', uid);
-    await updateDoc(userRef, updates);
+    const cleanUpdates = stripUndefined(updates) as Record<string, unknown>;
+    await setDoc(userRef, cleanUpdates, { merge: true });
   } catch (error) {
     console.error('Error updating profile', error);
     throw error;

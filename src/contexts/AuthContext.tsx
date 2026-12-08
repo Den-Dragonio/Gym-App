@@ -9,7 +9,7 @@ import {
   reauthenticateWithCredential,
   EmailAuthProvider
 } from 'firebase/auth';
-import { collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { collection, doc, query, where, getDocs, limit, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../firebase/config';
 import { createUserDocument, getUserDocument, updateUserProfile, deleteAllUserData } from '../firebase/db';
 
@@ -39,8 +39,16 @@ export interface AppUser {
   theme?: 'light' | 'dark' | 'system';
   accent?: 'blue' | 'green' | 'purple' | 'orange' | 'pink' | 'cyan' | 'red';
   measurementSystem?: 'metric' | 'imperial';
-  language?: 'en' | 'ru';
-  dateFormat?: 'dd/mm/yyyy' | 'mm/dd/yyyy';
+  language?: 'en' | 'ru' | 'uk' | 'fr' | 'nl' | 'de';
+  dateFormat?:
+    | 'dd.mm.yyyy'
+    | 'dd/mm/yyyy'
+    | 'mm/dd/yyyy'
+    | 'mm.dd.yyyy'
+    | 'dd.mm.yy'
+    | 'dd/mm/yy'
+    | 'mm/dd/yy'
+    | 'mm.dd.yy';
   exerciseNames?: string[];
 }
 
@@ -52,6 +60,7 @@ interface AuthContextType {
   register: (username: string, pass: string) => Promise<void>;
   changeUsername: (newUsername: string, currentPassword?: string) => Promise<void>;
   checkUsernameAvailable: (username: string) => Promise<boolean>;
+  updateCurrentUserProfile: (updates: Partial<AppUser>) => void;
   deleteAccount: () => Promise<void>;
 }
 
@@ -64,7 +73,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    let unsubscribeProfile: (() => void) | null = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
+      if (unsubscribeProfile) {
+        unsubscribeProfile();
+        unsubscribeProfile = null;
+      }
+
       if (user) {
         const profileData = await getUserDocument(user.uid);
         setCurrentUser({
@@ -72,12 +88,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           username: user.email?.split('@')[0] || 'Unknown',
           ...profileData
         } as AppUser);
+
+        unsubscribeProfile = onSnapshot(doc(db, 'users', user.uid), (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            setCurrentUser((prev) => ({
+              ...(prev || {}),
+              uid: user.uid,
+              username: user.email?.split('@')[0] || prev?.username || 'Unknown',
+              ...data,
+            } as AppUser));
+          }
+        });
       } else {
         setCurrentUser(null);
       }
       setLoading(false);
     });
-    return unsubscribe;
+
+    return () => {
+      if (unsubscribeProfile) unsubscribeProfile();
+      unsubscribeAuth();
+    };
   }, []);
 
   const logout = async () => {
@@ -198,8 +230,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
   };
 
+  const updateCurrentUserProfile = (updates: Partial<AppUser>) => {
+    setCurrentUser((prev) => (prev ? { ...prev, ...updates } : null));
+  };
+
   return (
-    <AuthContext.Provider value={{ currentUser, loading, logout, login, register, changeUsername, checkUsernameAvailable, deleteAccount }}>
+    <AuthContext.Provider value={{ currentUser, loading, logout, login, register, changeUsername, checkUsernameAvailable, updateCurrentUserProfile, deleteAccount }}>
       {!loading && children}
     </AuthContext.Provider>
   );

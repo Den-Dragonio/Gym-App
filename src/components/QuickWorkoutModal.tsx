@@ -149,6 +149,7 @@ interface LoggedSet {
   weight: string;
   reps: string;
   tags: RirTag[];
+  comment?: string;
 }
 
 interface LoggedExercise {
@@ -349,6 +350,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
   const [hasHalfKg, setHasHalfKg] = useState<boolean>(false);
   const [reps, setReps] = useState<number>(10);
   const [quickTag, setQuickTag] = useState<RirTag | null>(null);
+  const [quickComment, setQuickComment] = useState<string>('');
 
   // Session accumulation
   const [startTime] = useState<number>(() => Date.now());
@@ -417,6 +419,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
       }
     }
     setQuickTag(null);
+    setQuickComment('');
     setSelectedExerciseName(exerciseName);
     setStep('sets');
   };
@@ -441,11 +444,13 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
 
   const buildCurrentSetObj = (): LoggedSet => {
     const finalWeight = hasHalfKg ? `${weightInt}.5` : `${weightInt}`;
+    const trimmedComment = quickComment.trim();
     return {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       weight: finalWeight,
       reps: String(reps),
       tags: quickTag ? [quickTag] : [],
+      ...(trimmedComment ? { comment: trimmedComment } : {}),
     };
   };
 
@@ -453,6 +458,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     triggerHaptic(14);
     const newSet = buildCurrentSetObj();
     setCurrentSets((prev) => [...prev, newSet]);
+    setQuickComment('');
   };
 
   const handleRemoveCurrentSet = (setId: string) => {
@@ -863,12 +869,20 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
               {currentSets.length > 0 && (
                 <div className="qm-logged-sets">
                   {currentSets.map((s, idx) => (
-                    <span key={s.id} className="qm-set-chip">
+                    <span
+                      key={s.id}
+                      className="qm-set-chip"
+                      style={{ marginLeft: `${Math.min(idx, 5) * 8}px` }}
+                    >
                       <span className="qm-set-chip-num">#{idx + 1}</span>
                       <span>
                         {s.weight}
                         {weightUnit} × {s.reps}
+                        {s.tags?.includes('warmup') ? ' [R]' : ''}
                       </span>
+                      {s.comment && (
+                        <span className="qm-set-chip-comment">{s.comment}</span>
+                      )}
                       <button
                         className="qm-set-chip-del"
                         onClick={() => handleRemoveCurrentSet(s.id)}
@@ -883,7 +897,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
 
               <div className="qm-tags-strip">
                 {[
-                  { id: 'warmup' as RirTag, label: isRu ? 'W Разминка' : 'W Warmup' },
+                  { id: 'warmup' as RirTag, label: isRu ? 'R Разминка' : 'R Warmup' },
                   { id: 'rir_2_3' as RirTag, label: isRu ? '@ Рабочий' : '@ Working' },
                   { id: 'till_failure' as RirTag, label: isRu ? '& До отказа' : '& Failure' },
                 ].map((tag) => (
@@ -931,6 +945,14 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
                   />
                 </div>
               </div>
+
+              <input
+                type="text"
+                className="qm-comment-input"
+                placeholder={t('set_comment_placeholder', 'Комментарий к подходу...')}
+                value={quickComment}
+                onChange={(e) => setQuickComment(e.target.value)}
+              />
 
               <div className="qm-actions">
                 <button className="qm-btn-set" onClick={handleLogSet}>

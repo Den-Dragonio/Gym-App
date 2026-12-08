@@ -13,6 +13,7 @@ interface SetDetails {
   reps: string;
   tags?: string[]; // New structure
   rirColor?: string; // Legacy
+  comment?: string;
 }
 
 interface ExerciseRow {
@@ -47,7 +48,7 @@ interface WorkoutSummaryProps {
 
 const getRirLabel = (rir: string) => {
     switch(rir) {
-        case 'warmup': return 'W';
+        case 'warmup': return 'R';
         case 'approx': return '~';
         case 'rir_2_3': case 'green': return '@';
         case 'rir_1': return 'R1';
@@ -102,68 +103,109 @@ export const WorkoutSummary = ({ workout, onClose, onEdit, onDelete }: WorkoutSu
   }, [onClose]);
 
   const renderGroupedSets = (sets: SetDetails[]) => {
-      const groups: { weight: string, reps: string[], rirs: string[] }[] = [];
       let lastEffectiveWeight = '';
-      
-      sets.forEach(set => {
-          const currentWeight = set.weight.trim();
-          const rirState = (set.tags || (set.rirColor ? [set.rirColor] : [])).join(',');
-          
-          if (currentWeight !== '' && currentWeight !== lastEffectiveWeight) {
-              groups.push({ weight: currentWeight, reps: [set.reps], rirs: [rirState] });
-              lastEffectiveWeight = currentWeight;
-          } else {
-              if (groups.length === 0) {
-                  groups.push({ weight: '', reps: [set.reps], rirs: [rirState] });
-              } else {
-                  groups[groups.length - 1].reps.push(set.reps);
-                  groups[groups.length - 1].rirs.push(rirState);
-              }
-          }
-      });
 
       return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
-          {groups.map((group, gIdx) => (
-            <div key={gIdx} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              {gIdx > 0 && <span style={{ color: 'var(--color-text-tertiary)', fontWeight: 300 }}>—</span>}
-              {group.weight && (
-                <span style={{ fontWeight: 800, color: 'var(--color-primary)', fontSize: '1rem' }}>
-                  {group.weight}{unit}
-                </span>
-              )}
-              <div style={{ display: 'flex', gap: '0.35rem' }}>
-                {group.reps.map((rep, rIdx) => {
-                  const setRirData = sets.find(s => s.reps === rep && (s.tags || [s.rirColor]).join(',') === group.rirs[rIdx]);
-                  const rirTags = setRirData?.tags || (setRirData?.rirColor ? [setRirData.rirColor] : []);
-                  const mainTag = rirTags[0] || 'white';
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', width: '100%' }}>
+          {sets.map((set, sIdx) => {
+            const currentWeight = (set.weight || '').trim();
+            const isNewWeight = currentWeight !== '' && currentWeight !== lastEffectiveWeight;
+            const displayWeight = currentWeight || lastEffectiveWeight;
+            if (currentWeight !== '') lastEffectiveWeight = currentWeight;
 
-                  return (
-                    <div key={rIdx} style={{ 
-                      minWidth: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', 
-                      backgroundColor: getRirColor(mainTag), border: `1px solid ${getRirBorderColor(mainTag)}`, 
-                      borderRadius: '6px', position: 'relative', padding: '0 4px',
-                      boxShadow: rirTags.length > 1 ? '0 0 0 2px var(--color-bg-card), 2px 2px 0 2px var(--color-primary)' : 'none'
-                    }}>
-                      <span style={{ fontWeight: 700, fontSize: '0.85rem' }}>{rep}</span>
-                      {rirTags.map((tag, tIdx) => (
-                        tag !== 'white' && (
-                          <span key={tIdx} style={{ 
-                            fontSize: '0.5rem', position: 'absolute', 
-                            top: `${-6 - tIdx * 4}px`, right: `${-6 + tIdx * 4}px`, 
-                            backgroundColor: getRirBorderColor(tag), color: 'white', 
-                            padding: '0px 2px', borderRadius: '4px', fontWeight: 900, zIndex: 10 - tIdx 
-                          }}>
-                            {getRirLabel(tag)}
-                          </span>
-                        )
-                      ))}
-                    </div>
-                  );
-                })}
+            const rirTags = set.tags || (set.rirColor ? [set.rirColor] : []);
+            const mainTag = rirTags[0] || 'white';
+            const stepIndent = Math.min(sIdx, 5) * 10;
+
+            return (
+              <div
+                key={set.id || sIdx}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.55rem',
+                  flexWrap: 'wrap',
+                  marginLeft: `${stepIndent}px`,
+                  paddingLeft: '0.55rem',
+                  borderLeft: `2px solid ${isNewWeight ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                }}
+              >
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-text-tertiary)', minWidth: '20px' }}>
+                  #{sIdx + 1}
+                </span>
+
+                {displayWeight && (
+                  <span
+                    style={{
+                      fontWeight: isNewWeight ? 800 : 600,
+                      color: isNewWeight ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                      fontSize: '0.92rem',
+                      minWidth: '52px',
+                    }}
+                  >
+                    {displayWeight}{unit}
+                  </span>
+                )}
+
+                <span style={{ color: 'var(--color-text-tertiary)', fontSize: '0.85rem' }}>×</span>
+
+                <div
+                  style={{
+                    minWidth: '30px',
+                    height: '26px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: getRirColor(mainTag),
+                    border: `1px solid ${getRirBorderColor(mainTag)}`,
+                    borderRadius: '6px',
+                    position: 'relative',
+                    padding: '0 6px',
+                    boxShadow: rirTags.length > 1 ? '0 0 0 2px var(--color-bg-card), 2px 2px 0 2px var(--color-primary)' : 'none',
+                  }}
+                >
+                  <span style={{ fontWeight: 700, fontSize: '0.82rem' }}>{set.reps}</span>
+                  {rirTags.map((tag, tIdx) => (
+                    tag !== 'white' && (
+                      <span
+                        key={tIdx}
+                        style={{
+                          fontSize: '0.5rem',
+                          position: 'absolute',
+                          top: `${-6 - tIdx * 4}px`,
+                          right: `${-6 + tIdx * 4}px`,
+                          backgroundColor: getRirBorderColor(tag),
+                          color: 'white',
+                          padding: '0px 3px',
+                          borderRadius: '4px',
+                          fontWeight: 900,
+                          zIndex: 10 - tIdx,
+                        }}
+                      >
+                        {getRirLabel(tag)}
+                      </span>
+                    )
+                  ))}
+                </div>
+
+                {set.comment && set.comment.trim() !== '' && (
+                  <span
+                    style={{
+                      fontSize: '0.78rem',
+                      color: 'var(--color-text-secondary)',
+                      fontStyle: 'italic',
+                      backgroundColor: 'var(--color-bg-card)',
+                      border: '1px solid var(--color-border)',
+                      borderRadius: '999px',
+                      padding: '0.12rem 0.55rem',
+                    }}
+                  >
+                    {set.comment}
+                  </span>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       );
   };

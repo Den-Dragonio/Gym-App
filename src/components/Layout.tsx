@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
-import { useSettings } from '../contexts/SettingsContext';
-import { Home, Dumbbell, Users, User, Moon, Sun, Globe, Plus, CheckCircle2 } from 'lucide-react';
+import { Home, Dumbbell, Users, User, Plus, CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { QuickWorkoutModal } from './QuickWorkoutModal';
 import i18n from '../i18n/config';
@@ -54,7 +53,6 @@ class RouteErrorBoundary extends React.Component<
 }
 
 export const Layout: React.FC = () => {
-  const { theme, setTheme, language, setLanguage } = useSettings();
   const { t } = useTranslation();
   const location = useLocation();
   const [isQuickWorkoutOpen, setIsQuickWorkoutOpen] = useState(false);
@@ -63,15 +61,6 @@ export const Layout: React.FC = () => {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
-
-  const toggleTheme = () => {
-    setTheme(theme === 'light' ? 'dark' : 'light');
-  };
-
-  const toggleLanguage = () => {
-    const nextLang = language === 'ru' ? 'en' : 'ru';
-    setLanguage(nextLang);
-  };
 
   const handleQuickSuccess = () => {
     setSavedToast(true);
@@ -85,15 +74,6 @@ export const Layout: React.FC = () => {
           <Dumbbell className="logo-icon" />
           <span className="logo-text">GymTracker</span>
         </Link>
-        <div className="header-actions">
-          <button className="icon-btn" onClick={toggleLanguage} title={t("language")}>
-            <Globe size={20} />
-            <span className="lang-text">{language.toUpperCase()}</span>
-          </button>
-          <button className="icon-btn" onClick={toggleTheme} title={t("theme")}>
-            {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
-          </button>
-        </div>
       </header>
 
       <div className="main-content">

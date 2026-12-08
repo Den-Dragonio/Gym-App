@@ -49,9 +49,9 @@ export const Profile = () => {
   const { uid } = useParams<{ uid: string }>();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
-  const { currentUser, logout, deleteAccount, changeUsername, checkUsernameAvailable } = useAuth();
+  const { currentUser, logout, deleteAccount, changeUsername, checkUsernameAvailable, updateCurrentUserProfile } = useAuth();
   const { workouts: ownWorkouts } = useWorkouts();
-  const { theme, setTheme, accent, setAccent, system, setSystem, dateFormat, setDateFormat } = useSettings();
+  const { theme, setTheme, accent, setAccent, system, setSystem, language, setLanguage, dateFormat, setDateFormat, formatDate } = useSettings();
 
   const isOwner = !uid || uid === currentUser?.uid;
   const targetUid = uid || currentUser?.uid;
@@ -93,6 +93,7 @@ export const Profile = () => {
   
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   useEffect(() => {
@@ -140,48 +141,81 @@ export const Profile = () => {
   const [deadlift, setDeadlift] = useState('180');
   const [gyms, setGyms] = useState<GymLocation[]>([]);
 
+  const syncFormFromUser = (userObj: any) => {
+      if (!userObj) return;
+      setSupplements(userObj.supplements || DEFAULT_SUPPLEMENTS);
+      setWorkoutNames(userObj.workoutNames || DEFAULT_WORKOUT_NAMES);
+      setExerciseNames(userObj.exerciseNames || DEFAULT_EXERCISES);
+      setDaysPlan(userObj.daysPlan || ['Monday', 'Wednesday', 'Friday']);
+      setGender(userObj.gender || 'Male');
+      setWeight(userObj.weight || '85');
+      setHeight(userObj.height || '182');
+      setBio(userObj.bio || '');
+      setFirstName(userObj.firstName || '');
+      setLastName(userObj.lastName || '');
+      setTitle(userObj.title || '');
+      setAvatarUrl(userObj.avatarUrl || '');
+      setAvatarPosition(userObj.avatarPosition || 50);
+      setEmail(userObj.email || '');
+      setShowEmail(userObj.showEmail || false);
+      setStartYear(userObj.startYear || new Date().getFullYear().toString());
+      setBenchPress(userObj.benchPress || '0');
+      setSquat(userObj.squat || '0');
+      setDeadlift(userObj.deadlift || '0');
+      setGyms(userObj.gyms || []);
+  };
+
   // Initialize state from profile
   useEffect(() => {
-      if (displayUser) {
-          setSupplements(displayUser.supplements || DEFAULT_SUPPLEMENTS);
-          setWorkoutNames(displayUser.workoutNames || DEFAULT_WORKOUT_NAMES);
-          setExerciseNames(displayUser.exerciseNames || DEFAULT_EXERCISES);
-          setDaysPlan(displayUser.daysPlan || ['Monday', 'Wednesday', 'Friday']);
-          setGender(displayUser.gender || 'Male');
-          setWeight(displayUser.weight || '85');
-          setHeight(displayUser.height || '182');
-          setBio(displayUser.bio || '');
-          setFirstName(displayUser.firstName || '');
-          setLastName(displayUser.lastName || '');
-          setTitle(displayUser.title || '');
-          setAvatarUrl(displayUser.avatarUrl || '');
-          setAvatarPosition(displayUser.avatarPosition || 50);
-          setEmail(displayUser.email || '');
-          setShowEmail(displayUser.showEmail || false);
-          setStartYear(displayUser.startYear || new Date().getFullYear().toString());
-          setBenchPress(displayUser.benchPress || '0');
-          setSquat(displayUser.squat || '0');
-          setDeadlift(displayUser.deadlift || '0');
-          setGyms(displayUser.gyms || []);
+      if (displayUser && !isEditing) {
+          syncFormFromUser(displayUser);
       }
-  }, [displayUser]);
+  }, [displayUser, isEditing]);
 
   const handleSaveProfile = async () => {
     if (!currentUser?.uid) return;
     setIsSaving(true);
+    setSaveFeedback(null);
+    const trimmedFirst = firstName.trim();
+    const trimmedLast = lastName.trim();
+    const updates = {
+      firstName: trimmedFirst,
+      lastName: trimmedLast,
+      title: title.trim(),
+      startYear,
+      bio,
+      avatarUrl,
+      avatarPosition,
+      email,
+      showEmail,
+      gender,
+      weight,
+      height,
+      benchPress,
+      squat,
+      deadlift,
+      gyms,
+      daysPlan,
+      supplements,
+      workoutNames,
+      exerciseNames,
+      theme,
+      accent,
+      measurementSystem: system,
+      language,
+      dateFormat,
+    };
     try {
-        await updateUserProfile(currentUser.uid, {
-            firstName, lastName, title, startYear,
-            bio, avatarUrl, avatarPosition, email, showEmail, gender, weight, height, 
-            benchPress, squat, deadlift, gyms, daysPlan, supplements, workoutNames, exerciseNames,
-            theme,
-            accent,
-            measurementSystem: system,
-            dateFormat,
-        });
+        await updateUserProfile(currentUser.uid, updates);
+        setFirstName(trimmedFirst);
+        setLastName(trimmedLast);
+        updateCurrentUserProfile(updates);
         setIsEditing(false);
+        setSaveFeedback({ type: 'success', text: t('profile_saved', 'Профиль сохранён!') });
+        setTimeout(() => setSaveFeedback(null), 3000);
     } catch (e) {
         console.error('Failed to save profile', e);
+        setSaveFeedback({ type: 'error', text: t('profile_save_error', 'Не удалось сохранить изменения. Попробуйте ещё раз.') });
     } finally {
         setIsSaving(false);
     }
@@ -405,8 +439,8 @@ export const Profile = () => {
 
     const firstD = toValidDate(workouts[0]?.date);
     const lastD = toValidDate(workouts[workouts.length - 1]?.date);
-    const firstDate = firstD ? firstD.toLocaleDateString() : 'N/A';
-    const lastDate = lastD ? lastD.toLocaleDateString() : 'N/A';
+    const firstDate = firstD ? formatDate(firstD.toISOString()) : 'N/A';
+    const lastDate = lastD ? formatDate(lastD.toISOString()) : 'N/A';
     const maxDuration = Math.max(0, ...workouts.map((w: any) => parseInt(w.duration) || 0));
     const totalTonnage = calculateTotalTonnage(workouts);
 
@@ -458,24 +492,34 @@ export const Profile = () => {
       }
     }
 
-    const chartData = workouts.map((w: any) => {
-      let bench = 0, squat = 0, deadlift = 0;
-      (Array.isArray(w.exercises) ? w.exercises : []).forEach((ex: any) => {
-        const name = (ex?.name || '').toLowerCase();
-        const setsArr = Array.isArray(ex?.sets) ? ex.sets : [];
-        const maxW = Math.max(0, ...setsArr.map((s: any) => parseFloat(s?.weight) || 0));
-        if (name.includes('bench')) bench = Math.max(bench, maxW);
-        if (name.includes('squat')) squat = Math.max(squat, maxW);
-        if (name.includes('deadlift')) deadlift = Math.max(deadlift, maxW);
-      });
-      return {
-        date: w.date,
-        weight: parseFloat(w.bodyWeight) || null,
-        bench: bench > 0 ? bench : null,
-        squat: squat > 0 ? squat : null,
-        deadlift: deadlift > 0 ? deadlift : null,
-      };
-    });
+    const chartData = workouts
+      .filter((w: any) => toValidDate(w.date) !== null)
+      .map((w: any) => {
+        let bench = 0, squat = 0, deadlift = 0;
+        (Array.isArray(w.exercises) ? w.exercises : []).forEach((ex: any) => {
+          const name = (ex?.name || '').toLowerCase();
+          const setsArr = Array.isArray(ex?.sets) ? ex.sets : [];
+          const maxW = Math.max(0, ...setsArr.map((s: any) => parseFloat(s?.weight) || 0));
+          if (name.includes('bench') || name.includes('жим лёжа') || name.includes('жим лежа') || name.includes('жим штанги')) {
+            bench = Math.max(bench, maxW);
+          }
+          if (name.includes('squat') || name.includes('присед')) {
+            squat = Math.max(squat, maxW);
+          }
+          if (name.includes('deadlift') || name.includes('становая')) {
+            deadlift = Math.max(deadlift, maxW);
+          }
+        });
+        const bodyW = parseFloat(w.bodyWeight);
+        return {
+          date: w.date,
+          weight: bodyW > 0 ? bodyW : null,
+          bench: bench > 0 ? bench : null,
+          squat: squat > 0 ? squat : null,
+          deadlift: deadlift > 0 ? deadlift : null,
+        };
+      })
+      .filter((p) => p.weight !== null || p.bench !== null || p.squat !== null || p.deadlift !== null);
 
     return {
       total: workouts.length,
@@ -487,12 +531,12 @@ export const Profile = () => {
       planStreak,
       chartData,
     };
-  }, [isOwner, ownWorkouts, visitedWorkouts, daysPlan]);
+  }, [isOwner, ownWorkouts, visitedWorkouts, daysPlan, formatDate]);
 
   const profileTonnage = formatTonnage(stats.tonnage, i18n.language === 'ru', system === 'imperial');
 
   const experienceYears = new Date().getFullYear() - parseInt(startYear || '0');
-  const regDate = displayUser?.createdAt ? new Date(displayUser.createdAt).toLocaleDateString() : "01.01.2024";
+  const regDate = displayUser?.createdAt ? formatDate(displayUser.createdAt) : formatDate('2024-01-01');
 
   if (loadingProfile) return <div style={{ padding: '2rem', textAlign: 'center' }}>{t('loading_profile', 'Loading Profile...')}</div>;
   if (!displayUser && !isOwner) return <div style={{ padding: '2rem', textAlign: 'center' }}>{t('user_not_found', 'User not found.')}</div>;
@@ -504,9 +548,25 @@ export const Profile = () => {
       <div className="card glass" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', position: 'relative' }}>
          <div style={{ position: 'absolute', top: '1rem', right: '1rem', display: 'flex', gap: '0.5rem' }}>
             {isOwner ? (
-                <button className="btn-secondary minimal" onClick={() => setIsEditing(!isEditing)}>
-                    <Edit3 size={18} /> {isEditing ? t('cancel', 'Cancel') : t('edit_profile', 'Edit')}
-                </button>
+                <>
+                  {isEditing && (
+                    <button className="btn-primary minimal" onClick={handleSaveProfile} disabled={isSaving}>
+                      {isSaving ? '...' : t('save_changes', 'Save Changes')}
+                    </button>
+                  )}
+                  <button
+                    className="btn-secondary minimal"
+                    onClick={() => {
+                      if (isEditing) {
+                        syncFormFromUser(displayUser);
+                        setSaveFeedback(null);
+                      }
+                      setIsEditing(!isEditing);
+                    }}
+                  >
+                      <Edit3 size={18} /> {isEditing ? t('cancel', 'Cancel') : t('edit_profile', 'Edit')}
+                  </button>
+                </>
             ) : (
                 <button className="btn-secondary minimal" style={{ color: 'var(--color-danger)' }} onClick={handleBlockUser}>
                     <ShieldBan size={18} /> {t('block', 'Block')}
@@ -589,9 +649,29 @@ export const Profile = () => {
           </div>
         </div>
 
+      {saveFeedback && (
+        <div
+          className="card glass"
+          style={{
+            padding: '0.75rem 1rem',
+            borderColor: saveFeedback.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)',
+            color: saveFeedback.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)',
+            fontWeight: 600,
+            fontSize: '0.9rem',
+          }}
+        >
+          {saveFeedback.text}
+        </div>
+      )}
+
       {isEditing && isOwner && (
         <div className="card glass" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <h3 style={{ margin: 0 }}>{t('edit_profile', 'Edit Profile')}</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <h3 style={{ margin: 0 }}>{t('edit_profile', 'Edit Profile')}</h3>
+            <button className="btn-primary minimal" onClick={handleSaveProfile} disabled={isSaving}>
+              {isSaving ? '...' : t('save_changes', 'Save Changes')}
+            </button>
+          </div>
           
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
             <div>
@@ -687,12 +767,12 @@ export const Profile = () => {
                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
                  {([
                    { value: 'blue', lightBg: '#f0f2f5', darkBg: '#0f172a', accent: '#3b82f6', label: '💎' },
-                   { value: 'green', lightBg: '#ecfdf5', darkBg: '#022c22', accent: '#10b981', label: '🌿' },
-                   { value: 'purple', lightBg: '#f5f3ff', darkBg: '#1e1036', accent: '#8b5cf6', label: '🔮' },
-                   { value: 'orange', lightBg: '#fff7ed', darkBg: '#1c1007', accent: '#f97316', label: '🔥' },
-                   { value: 'pink', lightBg: '#fff1f2', darkBg: '#1c0a14', accent: '#ec4899', label: '🌸' },
-                   { value: 'cyan', lightBg: '#ecfeff', darkBg: '#042f2e', accent: '#06b6d4', label: '🧊' },
-                   { value: 'red', lightBg: '#fef2f2', darkBg: '#1c0505', accent: '#ef4444', label: '❤️' },
+                   { value: 'green', lightBg: '#f0f2f5', darkBg: '#0f172a', accent: '#10b981', label: '🌿' },
+                   { value: 'purple', lightBg: '#f0f2f5', darkBg: '#0f172a', accent: '#8b5cf6', label: '🔮' },
+                   { value: 'orange', lightBg: '#f0f2f5', darkBg: '#0f172a', accent: '#f97316', label: '🔥' },
+                   { value: 'pink', lightBg: '#f0f2f5', darkBg: '#0f172a', accent: '#ec4899', label: '🌸' },
+                   { value: 'cyan', lightBg: '#f0f2f5', darkBg: '#0f172a', accent: '#06b6d4', label: '🧊' },
+                   { value: 'red', lightBg: '#f0f2f5', darkBg: '#0f172a', accent: '#ef4444', label: '❤️' },
                  ] as const).map(opt => (
                    <button
                      key={opt.value}
@@ -718,10 +798,28 @@ export const Profile = () => {
             </div>
 
             <div>
+               <label className="label">{t('language', 'Language')}</label>
+               <select className="input-field" value={language} onChange={e => setLanguage(e.target.value as any)}>
+                  <option value="ru">{t('lang_ru', 'Русский')}</option>
+                  <option value="en">{t('lang_en', 'English')}</option>
+                  <option value="uk">{t('lang_uk', 'Українська')} ({t('soon_tag', 'Скоро')})</option>
+                  <option value="fr">{t('lang_fr', 'Français')} ({t('soon_tag', 'Скоро')})</option>
+                  <option value="nl">{t('lang_nl', 'Nederlands')} ({t('soon_tag', 'Скоро')})</option>
+                  <option value="de">{t('lang_de', 'Deutsch')} ({t('soon_tag', 'Скоро')})</option>
+               </select>
+            </div>
+
+            <div>
                <label className="label">{t('date_format', 'Date Format')}</label>
                <select className="input-field" value={dateFormat} onChange={e => setDateFormat(e.target.value as any)}>
-                  <option value="dd/mm/yyyy">DD.MM.YYYY</option>
-                  <option value="mm/dd/yyyy">MM/DD/YYYY</option>
+                  <option value="dd.mm.yyyy">DD.MM.YYYY (07.12.2026)</option>
+                  <option value="dd/mm/yyyy">DD/MM/YYYY (07/12/2026)</option>
+                  <option value="mm/dd/yyyy">MM/DD/YYYY (12/07/2026)</option>
+                  <option value="mm.dd.yyyy">MM.DD.YYYY (12.07.2026)</option>
+                  <option value="dd.mm.yy">DD.MM.YY (07.12.26)</option>
+                  <option value="dd/mm/yy">DD/MM/YY (07/12/26)</option>
+                  <option value="mm/dd/yy">MM/DD/YY (12/07/26)</option>
+                  <option value="mm.dd.yy">MM.DD.YY (12.07.26)</option>
                </select>
             </div>
 
@@ -978,7 +1076,7 @@ export const Profile = () => {
               )}
               <h4 style={{ margin: '0 0 0.25rem 0' }}>{gym.name}</h4>
               <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.7rem', color: 'var(--color-primary)', fontWeight: 600 }}>
-                  {new Date(gym.startDate).toLocaleDateString()} — {gym.isCurrent ? t('present', 'Present') : (gym.endDate ? new Date(gym.endDate).toLocaleDateString() : '...')}
+                  {formatDate(gym.startDate)} — {gym.isCurrent ? t('present', 'Present') : (gym.endDate ? formatDate(gym.endDate) : '...')}
               </p>
               <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>{gym.location}</p>
               {gym.url && <a href={gym.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.75rem', color: 'var(--color-primary)' }}>{t('visit_website', 'Visit Website')}</a>}

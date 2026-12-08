@@ -5,12 +5,14 @@ import { WorkoutForm } from '../components/WorkoutForm';
 import { WorkoutSummary } from '../components/WorkoutSummary';
 import { WorkoutImportModal } from '../components/WorkoutImportModal';
 import { useWorkouts } from '../contexts/WorkoutsContext';
+import { useSettings } from '../contexts/SettingsContext';
 import { deleteWorkout } from '../firebase/db';
 import { resolveWorkoutTimes } from '../utils/timeUtils';
 
 export const Workouts = () => {
   const { t, i18n } = useTranslation();
   const { workouts: rawWorkouts, refreshWorkouts } = useWorkouts();
+  const { formatDate } = useSettings();
   
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -165,7 +167,7 @@ export const Workouts = () => {
               <div style={{ flex: 1 }}>
                 <strong style={{ fontSize: '1.125rem', display: 'block', marginBottom: '0.25rem' }}>{workout.type || t('custom_workout', 'Custom Workout')}</strong>
                 <span style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
-                    {new Date(workout.date).toLocaleDateString(i18n.language === 'ru' ? 'ru-RU' : 'en-US')} • {new Date(workout.date).toLocaleDateString(i18n.language === 'ru' ? 'ru-RU' : 'en-US', { weekday: 'long' })}
+                    {formatDate(workout.date)} • {new Date(workout.date).toLocaleDateString(i18n.language === 'ru' ? 'ru-RU' : 'en-US', { weekday: 'long' })}
                     {timeRange ? ` • ${timeRange}` : ''}
                 </span>
               </div>

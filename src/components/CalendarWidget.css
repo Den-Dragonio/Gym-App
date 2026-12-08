@@ -9,6 +9,21 @@
   margin-bottom: 0.65rem;
 }
 
+.calendar-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.calendar-today-jump {
+  color: var(--color-success) !important;
+  transition: opacity 0.2s ease, transform 0.15s ease, background-color 0.2s ease;
+}
+
+.calendar-today-jump.is-current {
+  opacity: 0.35;
+}
+
 .calendar-month-year {
   font-weight: 600;
   font-size: 1.05rem;
@@ -52,8 +67,8 @@
 
 .calendar-cell {
   flex: 1;
-  height: clamp(38px, 7.6vh, 58px);
-  height: clamp(38px, 7.6dvh, 58px);
+  height: clamp(42px, 8vh, 62px);
+  height: clamp(42px, 8dvh, 62px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -66,6 +81,12 @@
   position: relative;
   background-color: var(--color-bg-input);
   border: 1px solid transparent;
+  padding: 2px;
+}
+
+.calendar-cell.has-streak {
+  justify-content: space-between;
+  padding: 3px 2px 3px;
 }
 
 @media (max-width: 768px) {
@@ -88,8 +109,8 @@
   }
 
   .calendar-cell {
-    height: clamp(36px, 6.2vh, 48px);
-    height: clamp(36px, 6.2dvh, 48px);
+    height: clamp(40px, 6.8vh, 52px);
+    height: clamp(40px, 6.8dvh, 52px);
     font-size: 0.82rem;
   }
 }
@@ -146,10 +167,80 @@
 
 .fire-indicator {
   position: absolute;
-  bottom: 2px;
-  right: 2px;
-  font-size: 0.75rem;
+  top: 2px;
+  right: 3px;
+  font-size: 0.65rem;
   line-height: 1;
+  opacity: 0.85;
+}
+
+.cell-streak-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+
+.cell-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.58rem;
+  font-weight: 800;
+  line-height: 1.1;
+  padding: 1px 4px;
+  border-radius: 999px;
+  letter-spacing: -0.02em;
+  background: rgba(15, 23, 42, 0.62);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  white-space: nowrap;
+}
+
+.cell-streak-badge.daily {
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.75);
+}
+
+.cell-streak-badge.weekly {
+  color: #67e8f9;
+  border-color: rgba(34, 211, 238, 0.75);
+}
+
+.calendar-streak-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.72rem;
+  color: var(--color-text-secondary);
+}
+
+.calendar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.calendar-legend-item .cell-streak-badge {
+  background: rgba(15, 23, 42, 0.82);
+}
+
+@media (max-width: 768px) {
+  .cell-streak-badge {
+    font-size: 0.52rem;
+    padding: 1px 3px;
+  }
+
+  .calendar-streak-legend {
+    gap: 0.5rem;
+    font-size: 0.66rem;
+    margin-top: 0.4rem;
+  }
 }
 
 .year-selector {
