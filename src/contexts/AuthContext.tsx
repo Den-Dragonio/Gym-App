@@ -12,6 +12,7 @@ import {
 import { collection, doc, query, where, getDocs, limit, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../firebase/config';
 import { createUserDocument, getUserDocument, updateUserProfile, deleteAllUserData } from '../firebase/db';
+import type { WheelGroupConfig } from '../utils/wheelConfig';
 
 export interface AppUser {
   uid: string;
@@ -50,6 +51,7 @@ export interface AppUser {
     | 'mm/dd/yy'
     | 'mm.dd.yy';
   exerciseNames?: string[];
+  wheelGroups?: WheelGroupConfig[];
 }
 
 interface AuthContextType {

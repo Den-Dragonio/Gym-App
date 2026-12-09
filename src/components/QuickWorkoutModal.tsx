@@ -7,140 +7,20 @@ import {
   X,
   RotateCcw,
   Dumbbell,
-  Shield,
-  Footprints,
-  Mountain,
-  Zap,
-  Flame,
-  HeartPulse,
-  Target,
-  Activity,
-  ArrowUp,
-  ArrowDown,
-  Repeat,
-  ChevronsUp,
 } from 'lucide-react';
 import { collection, addDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { formatHHMM } from '../utils/timeUtils';
+import {
+  WheelGroupConfig,
+  WheelExerciseConfig,
+  getWheelOptionLabel,
+  renderWheelIcon,
+  resolveWheelGroups,
+} from '../utils/wheelConfig';
 import './QuickWorkoutModal.css';
-
-interface WheelOption {
-  id: string;
-  labelRu: string;
-  labelEn: string;
-  icon: React.ReactNode;
-}
-
-interface MuscleGroupDef extends WheelOption {
-  exercises: WheelOption[];
-}
-
-const MUSCLE_GROUPS: MuscleGroupDef[] = [
-  {
-    id: 'chest',
-    labelRu: 'Грудь',
-    labelEn: 'Chest',
-    icon: <Shield size={16} />,
-    exercises: [
-      { id: 'bench_press', labelRu: 'Жим лёжа', labelEn: 'Bench Press', icon: <Dumbbell size={15} /> },
-      { id: 'incline_press', labelRu: 'Под углом', labelEn: 'Incline Press', icon: <ChevronsUp size={15} /> },
-      { id: 'db_press', labelRu: 'Гантели', labelEn: 'Dumbbell Press', icon: <Dumbbell size={15} /> },
-      { id: 'chest_fly', labelRu: 'Разводка', labelEn: 'Chest Fly', icon: <Repeat size={15} /> },
-      { id: 'dips', labelRu: 'Брусья', labelEn: 'Dips', icon: <ArrowDown size={15} /> },
-      { id: 'push_ups', labelRu: 'Отжимания', labelEn: 'Push-ups', icon: <ArrowUp size={15} /> },
-      { id: 'crossover', labelRu: 'Кроссовер', labelEn: 'Cable Fly', icon: <Target size={15} /> },
-    ],
-  },
-  {
-    id: 'back',
-    labelRu: 'Спина',
-    labelEn: 'Back',
-    icon: <Target size={16} />,
-    exercises: [
-      { id: 'pull_ups', labelRu: 'Подтягивания', labelEn: 'Pull-ups', icon: <ArrowUp size={15} /> },
-      { id: 'lat_pulldown', labelRu: 'Верх. блок', labelEn: 'Lat Pulldown', icon: <ArrowDown size={15} /> },
-      { id: 'barbell_row', labelRu: 'Тяга штанги', labelEn: 'Barbell Row', icon: <Dumbbell size={15} /> },
-      { id: 'seated_row', labelRu: 'Гориз. тяга', labelEn: 'Seated Row', icon: <Repeat size={15} /> },
-      { id: 'deadlift', labelRu: 'Становая', labelEn: 'Deadlift', icon: <Zap size={15} /> },
-      { id: 'db_row', labelRu: 'Тяга гантели', labelEn: 'Dumbbell Row', icon: <Dumbbell size={15} /> },
-      { id: 'hyperext', labelRu: 'Гиперэкст.', labelEn: 'Hyperextension', icon: <Activity size={15} /> },
-    ],
-  },
-  {
-    id: 'legs',
-    labelRu: 'Ноги',
-    labelEn: 'Legs',
-    icon: <Footprints size={16} />,
-    exercises: [
-      { id: 'squat', labelRu: 'Приседания', labelEn: 'Squat', icon: <Dumbbell size={15} /> },
-      { id: 'leg_press', labelRu: 'Жим ногами', labelEn: 'Leg Press', icon: <ChevronsUp size={15} /> },
-      { id: 'rdl', labelRu: 'Румын. тяга', labelEn: 'Romanian DL', icon: <Zap size={15} /> },
-      { id: 'lunges', labelRu: 'Выпады', labelEn: 'Lunges', icon: <Footprints size={15} /> },
-      { id: 'leg_ext', labelRu: 'Разгибания', labelEn: 'Leg Extension', icon: <ArrowUp size={15} /> },
-      { id: 'leg_curl', labelRu: 'Сгибания ног', labelEn: 'Leg Curl', icon: <ArrowDown size={15} /> },
-      { id: 'calf_raise', labelRu: 'Икры', labelEn: 'Calf Raise', icon: <ChevronsUp size={15} /> },
-    ],
-  },
-  {
-    id: 'shoulders',
-    labelRu: 'Плечи',
-    labelEn: 'Shoulders',
-    icon: <Mountain size={16} />,
-    exercises: [
-      { id: 'ohp', labelRu: 'Жим стоя', labelEn: 'Overhead Press', icon: <ArrowUp size={15} /> },
-      { id: 'arnold', labelRu: 'Жим Арнольда', labelEn: 'Arnold Press', icon: <Dumbbell size={15} /> },
-      { id: 'lat_raise', labelRu: 'Махи в стор.', labelEn: 'Lateral Raise', icon: <Activity size={15} /> },
-      { id: 'front_raise', labelRu: 'Махи вперёд', labelEn: 'Front Raise', icon: <ChevronsUp size={15} /> },
-      { id: 'rear_delt', labelRu: 'Задн. дельта', labelEn: 'Rear Delt Fly', icon: <Repeat size={15} /> },
-      { id: 'face_pull', labelRu: 'Тяга к лицу', labelEn: 'Face Pull', icon: <Target size={15} /> },
-    ],
-  },
-  {
-    id: 'arms',
-    labelRu: 'Руки',
-    labelEn: 'Arms',
-    icon: <Zap size={16} />,
-    exercises: [
-      { id: 'bb_curl', labelRu: 'Штанга биц.', labelEn: 'Barbell Curl', icon: <Dumbbell size={15} /> },
-      { id: 'db_curl', labelRu: 'Гантели биц.', labelEn: 'Dumbbell Curl', icon: <Dumbbell size={15} /> },
-      { id: 'hammer', labelRu: 'Молотки', labelEn: 'Hammer Curl', icon: <Zap size={15} /> },
-      { id: 'pushdown', labelRu: 'Блок триц.', labelEn: 'Pushdown', icon: <ArrowDown size={15} /> },
-      { id: 'french_press', labelRu: 'Франц. жим', labelEn: 'Skullcrusher', icon: <Activity size={15} /> },
-      { id: 'preacher', labelRu: 'Скамья Скотта', labelEn: 'Preacher Curl', icon: <Target size={15} /> },
-    ],
-  },
-  {
-    id: 'core',
-    labelRu: 'Пресс',
-    labelEn: 'Core',
-    icon: <Flame size={16} />,
-    exercises: [
-      { id: 'crunch', labelRu: 'Скручивания', labelEn: 'Crunches', icon: <Repeat size={15} /> },
-      { id: 'leg_raise', labelRu: 'Подъём ног', labelEn: 'Leg Raise', icon: <ArrowUp size={15} /> },
-      { id: 'plank', labelRu: 'Планка', labelEn: 'Plank', icon: <Flame size={15} /> },
-      { id: 'twist', labelRu: 'Твист', labelEn: 'Russian Twist', icon: <Repeat size={15} /> },
-      { id: 'ab_wheel', labelRu: 'Ролик', labelEn: 'Ab Wheel', icon: <Activity size={15} /> },
-      { id: 'cable_crunch', labelRu: 'Молитва', labelEn: 'Cable Crunch', icon: <ArrowDown size={15} /> },
-    ],
-  },
-  {
-    id: 'cardio',
-    labelRu: 'Кардио',
-    labelEn: 'Cardio',
-    icon: <HeartPulse size={16} />,
-    exercises: [
-      { id: 'run', labelRu: 'Бег', labelEn: 'Running', icon: <Activity size={15} /> },
-      { id: 'bike', labelRu: 'Велосипед', labelEn: 'Cycling', icon: <Repeat size={15} /> },
-      { id: 'elliptical', labelRu: 'Эллипс', labelEn: 'Elliptical', icon: <HeartPulse size={15} /> },
-      { id: 'rowing', labelRu: 'Гребля', labelEn: 'Rowing', icon: <Zap size={15} /> },
-      { id: 'jump_rope', labelRu: 'Скакалка', labelEn: 'Jump Rope', icon: <Flame size={15} /> },
-      { id: 'stairs', labelRu: 'Лестница', labelEn: 'Stairmaster', icon: <ChevronsUp size={15} /> },
-    ],
-  },
-];
 
 type RirTag = 'warmup' | 'rir_2_3' | 'till_failure';
 
@@ -222,21 +102,12 @@ interface DrumPickerProps {
   value: number;
   onChange: (val: number) => void;
   unit?: string;
+  onTickHaptic: () => void;
 }
 
 const ITEM_HEIGHT = 44;
 
-const triggerHaptic = (pattern: number | number[] = 10) => {
-  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-    try {
-      navigator.vibrate(pattern);
-    } catch {
-      // Ignore if vibration is blocked by browser policy
-    }
-  }
-};
-
-const DrumPicker: React.FC<DrumPickerProps> = ({ values, value, onChange, unit }) => {
+const DrumPicker: React.FC<DrumPickerProps> = ({ values, value, onChange, unit, onTickHaptic }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const lastReportedRef = useRef<number>(value);
 
@@ -259,7 +130,7 @@ const DrumPicker: React.FC<DrumPickerProps> = ({ values, value, onChange, unit }
     const nextVal = values[idx];
     if (nextVal !== undefined && nextVal !== lastReportedRef.current) {
       lastReportedRef.current = nextVal;
-      triggerHaptic(5);
+      onTickHaptic();
       onChange(nextVal);
     }
   };
@@ -267,6 +138,7 @@ const DrumPicker: React.FC<DrumPickerProps> = ({ values, value, onChange, unit }
   const handleItemClick = (idx: number) => {
     const el = containerRef.current;
     if (!el) return;
+    onTickHaptic();
     el.scrollTo({ top: idx * ITEM_HEIGHT, behavior: 'smooth' });
   };
 
@@ -277,6 +149,10 @@ const DrumPicker: React.FC<DrumPickerProps> = ({ values, value, onChange, unit }
       ref={containerRef}
       className="qm-wheel-col"
       onScroll={handleScroll}
+      onTouchMove={handleScroll}
+      onPointerMove={(e) => {
+        if (e.buttons > 0 || e.pointerType === 'touch') handleScroll();
+      }}
     >
       <div className="qm-wheel-spacer" />
       {values.map((item, idx) => {
@@ -328,15 +204,42 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
   const isRu = i18n.language === 'ru';
   const weightUnit = system === 'imperial' ? 'lbs' : (isRu ? 'кг' : 'kg');
 
+  const muscleGroups = useMemo(
+    () => resolveWheelGroups(currentUser?.wheelGroups),
+    [currentUser?.wheelGroups]
+  );
+
   const [step, setStep] = useState<'muscle' | 'exercise' | 'sets'>('muscle');
-  const [selectedGroup, setSelectedGroup] = useState<MuscleGroupDef | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState<WheelGroupConfig | null>(null);
   const [selectedExerciseName, setSelectedExerciseName] = useState<string>('');
   const [activeWedgeId, setActiveWedgeId] = useState<string | null>(null);
   const [hoveredWedgeId, setHoveredWedgeId] = useState<string | null>(null);
-  const [wheelSpin, setWheelSpin] = useState(0);
   const wheelStageRef = useRef<HTMLDivElement>(null);
   const isDraggingWheelRef = useRef(false);
   const lastHapticWedgeRef = useRef<string | null>(null);
+  const lastVibrateTsRef = useRef<number>(0);
+  const iosHapticLabelRef = useRef<HTMLLabelElement>(null);
+
+  const triggerHaptic = (pattern: number | number[] = 18, force = false) => {
+    const now = Date.now();
+    if (!force && now - lastVibrateTsRef.current < 24) return;
+    lastVibrateTsRef.current = now;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(pattern);
+        return;
+      } catch {
+        // Ignore if blocked by browser policy
+      }
+    }
+    // iOS 17.4+/18+ Taptic Engine fallback via native switch checkbox
+    try {
+      iosHapticLabelRef.current?.click();
+    } catch {
+      // Ignore if unsupported
+    }
+  };
 
   // Custom exercise input
   const [showCustomInput, setShowCustomInput] = useState(false);
@@ -369,7 +272,8 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
   const totalSavedSets =
     completedExercises.reduce((acc, ex) => acc + ex.sets.length, 0) + currentSets.length;
 
-  const getLabel = (item: WheelOption) => (isRu ? item.labelRu : item.labelEn);
+  const getLabel = (item: { label?: string; labelRu?: string; labelEn?: string }) =>
+    getWheelOptionLabel(item, isRu);
 
   const handleRequestClose = () => {
     if (totalSavedSets > 0) {
@@ -380,18 +284,17 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     onClose();
   };
 
-  const handleSelectMuscle = (group: MuscleGroupDef) => {
-    triggerHaptic(16);
+  const handleSelectMuscle = (group: WheelGroupConfig) => {
+    triggerHaptic(22, true);
     setActiveWedgeId(group.id);
     setHoveredWedgeId(null);
-    setWheelSpin((prev) => prev + 36);
     setTimeout(() => {
       setSelectedGroup(group);
       setActiveWedgeId(null);
-      setShowCustomInput(false);
+      setShowCustomInput(group.exercises.length === 0);
       setCustomExercise('');
       setStep('exercise');
-    }, 150);
+    }, 110);
   };
 
   const enterExerciseSets = (exerciseName: string) => {
@@ -411,7 +314,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
       }
     } else {
       setCurrentSets([]);
-      if (selectedGroup?.id === 'core' || selectedGroup?.id === 'cardio') {
+      if (selectedGroup?.isCore || selectedGroup?.isCardio || selectedGroup?.id === 'core' || selectedGroup?.id === 'cardio') {
         setWeightInt(0);
         setHasHalfKg(false);
       } else if (weightInt === 0) {
@@ -424,15 +327,14 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     setStep('sets');
   };
 
-  const handleSelectExerciseWedge = (ex: WheelOption) => {
-    triggerHaptic(16);
+  const handleSelectExerciseWedge = (ex: WheelExerciseConfig) => {
+    triggerHaptic(22, true);
     setActiveWedgeId(ex.id);
     setHoveredWedgeId(null);
-    setWheelSpin((prev) => prev + 36);
     setTimeout(() => {
       setActiveWedgeId(null);
       enterExerciseSets(getLabel(ex));
-    }, 150);
+    }, 110);
   };
 
   const handleCustomSubmit = (e: React.FormEvent) => {
@@ -455,7 +357,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
   };
 
   const handleLogSet = () => {
-    triggerHaptic(14);
+    triggerHaptic(20, true);
     const newSet = buildCurrentSetObj();
     setCurrentSets((prev) => [...prev, newSet]);
     setQuickComment('');
@@ -508,7 +410,11 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     try {
       const uniqueGroups = Array.from(new Set(finalExercises.map((e) => e.groupName)));
       const isPureCardio =
-        finalExercises.length > 0 && finalExercises.every((e) => e.groupId === 'cardio');
+        finalExercises.length > 0 &&
+        finalExercises.every((e) => {
+          const grp = muscleGroups.find((g) => g.id === e.groupId);
+          return grp?.isCardio || e.groupId === 'cardio';
+        });
       const workoutType = isPureCardio
         ? 'Cardio'
         : uniqueGroups.join(', ');
@@ -537,7 +443,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
 
       const docRef = await addDoc(collection(db, 'workouts'), workoutData);
       const savedWorkout = { id: docRef.id, ...workoutData };
-      triggerHaptic([14, 30, 14]);
+      triggerHaptic([18, 35, 18], true);
       window.dispatchEvent(new CustomEvent('workout-saved', { detail: savedWorkout }));
       if (onSuccess) onSuccess(savedWorkout);
       onClose();
@@ -560,13 +466,14 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     }
   };
 
-  const findWedgeAtPoint = (
+  const findWedgeAtPoint = <T extends { id: string }>(
     clientX: number,
     clientY: number,
-    items: WheelOption[],
+    items: T[],
     startOffset: number,
     stepDeg: number
-  ): WheelOption | null => {
+  ): T | null => {
+    if (items.length === 0) return null;
     const stage = wheelStageRef.current;
     if (!stage) return null;
     const rect = stage.getBoundingClientRect();
@@ -576,35 +483,49 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     const dy = clientY - cy;
     const radius = rect.width / 2;
     const normR = Math.hypot(dx, dy) / radius;
-    if (normR < 0.34 || normR > 1.15) return null;
+    if (normR < 0.34 || normR > 1.2) return null;
 
     const rawAngle = (Math.atan2(dy, dx) * 180) / Math.PI;
-    const localAngle = rawAngle - wheelSpin;
-    const rel = (((localAngle - startOffset) % 360) + 360) % 360;
+    const rel = (((rawAngle - startOffset) % 360) + 360) % 360;
     const idx = Math.floor(rel / stepDeg) % items.length;
     return items[idx] || null;
   };
 
-  const renderWheel = (
-    items: WheelOption[],
-    onSelect: (item: WheelOption) => void,
+  const renderWheel = <T extends { id: string; label?: string; labelRu?: string; labelEn?: string; icon: WheelGroupConfig['icon'] }>(
+    items: T[],
+    onSelect: (item: T) => void,
     hubTitle: string,
     hubSub: string,
     hubIcon: React.ReactNode,
     onHubClick?: () => void
   ) => {
+    if (items.length === 0) {
+      return (
+        <div
+          style={{
+            padding: '2rem 1rem',
+            textAlign: 'center',
+            color: 'rgba(226, 232, 240, 0.78)',
+            fontSize: '0.88rem',
+          }}
+        >
+          {t('no_exercises_in_group', 'Упражнений пока нет — добавьте ниже или в настройках кружка.')}
+        </div>
+      );
+    }
+
     const count = items.length;
     const stepDeg = 360 / count;
     const startOffset = -90 - stepDeg / 2;
     const hoveredItem = items.find((i) => i.id === (activeWedgeId || hoveredWedgeId)) || null;
 
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-      const hit = findWedgeAtPoint(e.clientX, e.clientY, items, startOffset, stepDeg);
-      if (!hit) return;
+      if ((e.target as HTMLElement).closest('.qm-wheel-hub')) return;
       isDraggingWheelRef.current = true;
-      lastHapticWedgeRef.current = hit.id;
-      setHoveredWedgeId(hit.id);
-      triggerHaptic(10);
+      const hit = findWedgeAtPoint(e.clientX, e.clientY, items, startOffset, stepDeg);
+      lastHapticWedgeRef.current = hit ? hit.id : null;
+      setHoveredWedgeId(hit ? hit.id : null);
+      if (hit) triggerHaptic(18, true);
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
@@ -618,7 +539,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
       if (isDraggingWheelRef.current) {
         if (nextId !== lastHapticWedgeRef.current) {
           lastHapticWedgeRef.current = nextId;
-          if (nextId) triggerHaptic(8);
+          if (nextId) triggerHaptic(18);
         }
         setHoveredWedgeId(nextId);
       } else if (e.pointerType === 'mouse') {
@@ -663,10 +584,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
           if (!isDraggingWheelRef.current) setHoveredWedgeId(null);
         }}
       >
-        <div
-          className="qm-wheel-rotator"
-          style={{ transform: `rotate(${wheelSpin}deg)` }}
-        >
+        <div className="qm-wheel-rotator">
           <svg viewBox="0 0 320 320" className="qm-wheel-svg">
             <defs>
               <linearGradient id="qmWedgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -682,7 +600,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
             <circle cx="160" cy="160" r="158" className="qm-orbit-ring" />
 
             {items.map((item, idx) => {
-              const gapDeg = 6;
+              const gapDeg = count === 1 ? 0 : 6;
               const sAngle = startOffset + idx * stepDeg + gapDeg / 2;
               const eAngle = startOffset + (idx + 1) * stepDeg - gapDeg / 2;
               const isSelected = activeWedgeId === item.id;
@@ -690,7 +608,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
               return (
                 <path
                   key={item.id}
-                  d={describeRoundedWedge(160, 160, 64, 154, sAngle, eAngle, 10)}
+                  d={describeRoundedWedge(160, 160, 64, 154, sAngle, eAngle, count === 1 ? 0 : 10)}
                   className={`qm-wedge ${isHovered ? 'hovered' : ''} ${isSelected ? 'active' : ''}`}
                 />
               );
@@ -712,10 +630,10 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
                   style={{
                     left: `${(pos.x / 320) * 100}%`,
                     top: `${(pos.y / 320) * 100}%`,
-                    transform: `translate(-50%, -50%) rotate(${-wheelSpin}deg) scale(${scale})`,
+                    transform: `translate(-50%, -50%) scale(${scale})`,
                   }}
                 >
-                  <span className="qm-wedge-icon-badge">{item.icon}</span>
+                  <span className="qm-wedge-icon-badge">{renderWheelIcon(item.icon, 15)}</span>
                   <span className="qm-wedge-text">{getLabel(item)}</span>
                 </div>
               );
@@ -727,12 +645,14 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
           className={`qm-wheel-hub ${onHubClick ? 'clickable' : ''} ${hoveredItem ? 'previewing' : ''}`}
           onClick={() => {
             if (onHubClick) {
-              triggerHaptic(10);
+              triggerHaptic(18, true);
               onHubClick();
             }
           }}
         >
-          <span className="qm-hub-icon">{hoveredItem ? hoveredItem.icon : hubIcon}</span>
+          <span className="qm-hub-icon">
+            {hoveredItem ? renderWheelIcon(hoveredItem.icon, 18) : hubIcon}
+          </span>
           <span className="qm-hub-title">
             {hoveredItem ? getLabel(hoveredItem) : hubTitle}
           </span>
@@ -746,6 +666,26 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
 
   return (
     <div className="quick-modal-overlay" onClick={handleRequestClose}>
+      {/* Hidden iOS Taptic Engine switch fallback */}
+      <label
+        ref={iosHapticLabelRef}
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          left: '-9999px',
+          top: '-9999px',
+          opacity: 0,
+          pointerEvents: 'none',
+        }}
+      >
+        <input
+          type="checkbox"
+          tabIndex={-1}
+          ref={(el) => {
+            if (el) el.setAttribute('switch', '');
+          }}
+        />
+      </label>
       <div className="quick-modal-shell" onClick={(e) => e.stopPropagation()}>
         <div className="qm-topbar">
           <div className="qm-topbar-left">
@@ -780,8 +720,8 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
               </div>
 
               {renderWheel(
-                MUSCLE_GROUPS,
-                (item) => handleSelectMuscle(item as MuscleGroupDef),
+                muscleGroups,
+                (item) => handleSelectMuscle(item),
                 t('muscle_hub', 'Мышцы'),
                 completedExercises.length > 0
                   ? `${completedExercises.length} ${isRu ? 'упр. готово' : 'ex done'}`
@@ -818,7 +758,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
                 handleSelectExerciseWedge,
                 getLabel(selectedGroup),
                 `← ${t('back_to_muscles', 'назад')}`,
-                selectedGroup.icon,
+                renderWheelIcon(selectedGroup.icon, 18),
                 () => setStep('muscle')
               )}
 
@@ -936,12 +876,14 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
                     value={weightInt}
                     onChange={setWeightInt}
                     unit={hasHalfKg ? `.5 ${weightUnit}` : weightUnit}
+                    onTickHaptic={() => triggerHaptic(14)}
                   />
 
                   <DrumPicker
                     values={repValues}
                     value={reps}
                     onChange={setReps}
+                    onTickHaptic={() => triggerHaptic(14)}
                   />
                 </div>
               </div>

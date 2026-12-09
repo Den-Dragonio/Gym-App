@@ -13,6 +13,7 @@ import { db, auth } from '../firebase/config';
 import { collection, query, where, getDocs, onSnapshot, doc, setDoc } from 'firebase/firestore';
 import { updatePassword } from 'firebase/auth';
 import { ProgressChart } from '../components/ProgressChart';
+import { WheelCustomizer } from '../components/WheelCustomizer';
 import { calculateTotalTonnage, formatTonnage } from '../utils/workoutStats';
 
 const TITLE_OPTIONS = [
@@ -1147,6 +1148,9 @@ export const Profile = () => {
         </div>
       </div>
       )}
+
+      {/* Dedicated Wheel Customization Section */}
+      {isOwner && <WheelCustomizer />}
 
       {/* Custom lists managers */}
       {isEditing && isOwner && (
