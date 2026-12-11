@@ -82,15 +82,48 @@ export const Dashboard = () => {
       }
     }
 
+    const isRuLang = (currentUser?.language || localStorage.getItem('language') || 'en') === 'ru';
+    const inferCalendarGroupLabel = (w: { type?: string }): string => {
+      const rawType = String(w?.type || '').trim();
+      const lower = rawType.toLowerCase();
+      if (!lower) return isRuLang ? 'Трен.' : 'Gym';
+      if (lower.includes('cardio') || lower.includes('кардио') || lower.includes('treadmill') || lower.includes('bike')) {
+        return isRuLang ? 'Кардио' : 'Cardio';
+      }
+      if (lower.includes('upper') || lower.includes('верх')) return isRuLang ? 'Верх' : 'Upper';
+      if (lower.includes('lower') || lower.includes('низ')) return isRuLang ? 'Низ' : 'Lower';
+      if (lower.includes('push') || lower.includes('жим')) return isRuLang ? 'Жим' : 'Push';
+      if (lower.includes('pull') || lower.includes('тяг')) return isRuLang ? 'Тяга' : 'Pull';
+      if (lower.includes('leg') || lower.includes('ног')) return isRuLang ? 'Ноги' : 'Legs';
+      if (lower.includes('chest') || lower.includes('груд')) return isRuLang ? 'Грудь' : 'Chest';
+      if (lower.includes('back') || lower.includes('спин')) return isRuLang ? 'Спина' : 'Back';
+      if (lower.includes('shoulder') || lower.includes('плеч')) return isRuLang ? 'Плечи' : 'Shoulders';
+      if (lower.includes('arm') || lower.includes('рук') || lower.includes('bicep') || lower.includes('tricep')) {
+        return isRuLang ? 'Руки' : 'Arms';
+      }
+      if (lower.includes('full')) return 'Full';
+      if (lower.includes('box') || lower.includes('бокс')) return isRuLang ? 'Бокс' : 'Box';
+      if (lower.includes('basket') || lower.includes('баскет')) return isRuLang ? 'Баскет' : 'Bball';
+      const firstPart = rawType.split(/[,/&(]/)[0].trim();
+      return firstPart.length > 9 ? `${firstPart.slice(0, 8)}…` : firstPart;
+    };
+
     const days = allWorkouts
       .map((w) => {
         const d = toSafeDate(w.date);
-        return d ? { date: format(d, 'yyyy-MM-dd'), type: 'Other' as const } : null;
+        if (!d) return null;
+        const rawLower = String(w.type || '').toLowerCase();
+        const isCardio = rawLower.includes('cardio') || rawLower.includes('кардио');
+        return {
+          date: format(d, 'yyyy-MM-dd'),
+          type: isCardio ? 'Cardio' : (w.type || 'Other'),
+          groupLabel: inferCalendarGroupLabel(w),
+        };
       })
-      .filter((item): item is { date: string; type: 'Other' } => item !== null);
+      .filter((item): item is { date: string; type: string; groupLabel: string } => item !== null);
 
     return { dailyStreak: dStreak, planStreak: pStreak, completedDays: days };
-  }, [allWorkouts, currentUser?.daysPlan]);
+  }, [allWorkouts, currentUser?.daysPlan, currentUser?.language]);
 
   const getWorkoutForDate = (date: Date) => {
       const dStr = date.toDateString();

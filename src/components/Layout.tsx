@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
-import { Home, Dumbbell, Users, User, Plus, CheckCircle2 } from 'lucide-react';
+import { Home, Dumbbell, Users, User, Plus, CheckCircle2, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { QuickWorkoutModal } from './QuickWorkoutModal';
 import i18n from '../i18n/config';
@@ -58,6 +58,10 @@ export const Layout: React.FC = () => {
   const [isQuickWorkoutOpen, setIsQuickWorkoutOpen] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
 
+  const isOnProfile = location.pathname === '/profile';
+  const isOnSocial = location.pathname === '/social';
+  const isProfileOrSocial = isOnProfile || isOnSocial;
+
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
@@ -103,6 +107,10 @@ export const Layout: React.FC = () => {
               <User size={24} />
               <span>{t("profile")}</span>
             </NavLink>
+            <NavLink to="/customize" className={({isActive}) => isActive ? "nav-item active" : "nav-item"}>
+              <SlidersHorizontal size={24} />
+              <span>{t("nav_customize", "Settings")}</span>
+            </NavLink>
           </nav>
         </aside>
 
@@ -136,13 +144,18 @@ export const Layout: React.FC = () => {
           </button>
         </div>
 
-        <NavLink to="/social" className={({isActive}) => isActive ? "nav-item active" : "nav-item"}>
-          <Users size={21} />
-          <span className="bottom-nav-label">{t("social")}</span>
+        <NavLink
+          to={isOnProfile ? "/social" : "/profile"}
+          className={() => (isProfileOrSocial ? "nav-item active" : "nav-item")}
+        >
+          {isOnSocial ? <Users size={21} /> : <User size={21} />}
+          <span className="bottom-nav-label">
+            {isOnSocial ? t("social") : t("profile")}
+          </span>
         </NavLink>
-        <NavLink to="/profile" className={({isActive}) => isActive ? "nav-item active" : "nav-item"}>
-          <User size={21} />
-          <span className="bottom-nav-label">{t("profile")}</span>
+        <NavLink to="/customize" className={({isActive}) => isActive ? "nav-item active" : "nav-item"}>
+          <SlidersHorizontal size={21} />
+          <span className="bottom-nav-label">{t("nav_customize", "Settings")}</span>
         </NavLink>
       </nav>
 

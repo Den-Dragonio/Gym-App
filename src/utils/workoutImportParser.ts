@@ -5,20 +5,24 @@ export type ImportRirTag =
   | 'rir_1'
   | 'till_failure'
   | 'failure'
-  | 'cheating';
+  | 'cheating'
+  | 'weight_up';
 
 export interface ImportedSet {
   id: string;
   weight: string;
   reps: string;
   tags: ImportRirTag[];
+  comment?: string;
 }
 
 export interface ImportedExercise {
   id: string;
   name: string;
   isCircuit: boolean;
+  isBonus?: boolean;
   dropped?: boolean;
+  handle?: string;
   sets: ImportedSet[];
   notes: string;
 }
@@ -43,7 +47,7 @@ const mapTagToken = (raw: string): ImportRirTag | null => {
   const token = raw.trim().toLowerCase().replace(/\s+/g, '');
   if (!token) return null;
   if (token === 'r' || token === 'р' || token === 'w' || token === 'warmup' || token === 'разминка') return 'warmup';
-  if (token === '~' || token === 'approx' || token === 'примерно') return 'approx';
+  if (token === '?' || token === '~' || token === 'approx' || token === 'примерно') return 'approx';
   if (
     token === '@' ||
     token === 'rir2' ||
@@ -66,6 +70,20 @@ const mapTagToken = (raw: string): ImportRirTag | null => {
   if (token === '&&' || token === 'beyond' || token === 'заотказ') return 'failure';
   if (token === 'ch' || token === 'cheat' || token === 'cheating' || token === 'читинг') {
     return 'cheating';
+  }
+  if (
+    token === '⬆️' ||
+    token === '⬆' ||
+    token === '↑' ||
+    token === 'up' ||
+    token === '+вес' ||
+    token === 'вес+' ||
+    token === '+weight' ||
+    token === 'weight_up' ||
+    token === 'nextup' ||
+    token === 'next_up'
+  ) {
+    return 'weight_up';
   }
   return null;
 };
@@ -96,8 +114,15 @@ const parseSetsPart = (
 
   const parsedSets: ImportedSet[] = [];
   setTokens.forEach((token, sIdx) => {
+    const hasOuterArrow = /⬆️|⬆|↑/.test(token);
+    const commentMatch = token.match(/\{([^}]*)\}/);
+    const setComment = commentMatch && commentMatch[1] ? commentMatch[1].trim() : '';
     const bracketMatch = token.match(/\[([^\]]*)\]/);
-    const cleanMain = token.replace(/\[[^\]]*\]/g, '').trim();
+    const cleanMain = token
+      .replace(/\[[^\]]*\]/g, '')
+      .replace(/\{[^}]*\}/g, '')
+      .replace(/⬆️|⬆|↑/g, '')
+      .trim();
     const match = cleanMain.match(/^([0-9]+(?:[.,][0-9]+)?)\s*[xх×*]\s*([0-9]+)$/i);
 
     if (!match) {
@@ -120,12 +145,16 @@ const parseSetsPart = (
         }
       });
     }
+    if (hasOuterArrow && !tags.includes('weight_up')) {
+      tags.push('weight_up');
+    }
 
     parsedSets.push({
       id: `imp-${workoutIdx}-${exIdx}-${sIdx}-${Date.now()}`,
       weight,
       reps,
       tags,
+      ...(setComment ? { comment: setComment } : {}),
     });
   });
 
@@ -169,11 +198,17 @@ export const parseWorkoutsText = (rawText: string): ParseWorkoutsResult => {
         const exNote = parts.slice(2).join(' | ').trim();
 
         const isCircuit = /\[(ss|circuit)\]/i.test(namePartRaw);
+        const isBonus = /\[(bonus|бонус)\]/i.test(namePartRaw);
         const dropped = /\[(drop|dropped)\]/i.test(namePartRaw);
-        const exName = namePartRaw.replace(/\[(ss|circuit|drop|dropped)\]/gi, '').trim();
+        const gripMatch = namePartRaw.match(/\[(?:grip|handle|рукоять)\s*:\s*([^\]]+)\]/i);
+        const handle = gripMatch ? gripMatch[1].trim() : '';
+        const exName = namePartRaw
+          .replace(/\[(ss|circuit|bonus|бонус|drop|dropped)\]/gi, '')
+          .replace(/\[(?:grip|handle|рукоять)\s*:[^\]]*\]/gi, '')
+          .trim();
 
         if (!exName) {
-          errors.push(`Тренировка #${wIdx + 1}: пустое название упражнения в строке "${line}"`);
+          errors.push(`Workout #${wIdx + 1}: empty exercise name in line "${line}"`);
           continue;
         }
 
@@ -182,7 +217,9 @@ export const parseWorkoutsText = (rawText: string): ParseWorkoutsResult => {
           id: `imp-ex-${wIdx}-${exercises.length}-${Date.now()}`,
           name: exName,
           isCircuit,
+          isBonus,
           dropped,
+          ...(handle ? { handle } : {}),
           sets,
           notes: exNote,
         });
@@ -262,6 +299,98 @@ export const parseWorkoutsText = (rawText: string): ParseWorkoutsResult => {
   return { workouts, errors };
 };
 
+const formatTagForText = (tag: string): string => {
+  switch (tag) {
+    case 'warmup': return 'R';
+    case 'approx': return '?';
+    case 'rir_2_3': case 'green': return 'RIR2';
+    case 'rir_1': return 'RIR1';
+    case 'till_failure': case 'red0': return 'RIR0';
+    case 'failure': case 'redNeg': return '&&';
+    case 'cheating': return 'ch';
+    case 'weight_up': return '⬆️';
+    default: return '';
+  }
+};
+
+export const formatWorkoutToImportText = (workout: {
+  date?: string;
+  startTime?: string;
+  timeLabel?: string;
+  duration?: string;
+  type?: string;
+  bodyWeight?: string;
+  supplements?: string[];
+  notes?: string;
+  exercises?: Array<{
+    name?: string;
+    isCircuit?: boolean;
+    isBonus?: boolean;
+    dropped?: boolean;
+    handle?: string;
+    notes?: string;
+    sets?: Array<{
+      weight?: string;
+      reps?: string;
+      tags?: string[];
+      rirColor?: string;
+      comment?: string;
+    }>;
+  }>;
+}): string => {
+  const lines: string[] = ['==='];
+  const parsedDate = workout.date ? new Date(workout.date) : null;
+  if (parsedDate && !Number.isNaN(parsedDate.getTime())) {
+    lines.push(`DATE: ${parsedDate.toISOString().split('T')[0]}`);
+  }
+  const effectiveTime = workout.startTime || workout.timeLabel;
+  if (effectiveTime) lines.push(`TIME: ${effectiveTime}`);
+  if (workout.duration) lines.push(`DURATION: ${workout.duration}`);
+  if (workout.type) lines.push(`TYPE: ${workout.type}`);
+  if (workout.bodyWeight) lines.push(`BODYWEIGHT: ${workout.bodyWeight}`);
+  if (Array.isArray(workout.supplements) && workout.supplements.length > 0) {
+    lines.push(`SUPPLEMENTS: ${workout.supplements.join(', ')}`);
+  }
+  if (workout.notes) lines.push(`NOTES: ${workout.notes}`);
+  lines.push('EXERCISES:');
+
+  (workout.exercises || []).forEach((ex) => {
+    const prefixFlags = [
+      ex.isCircuit ? '[SS]' : '',
+      ex.isBonus ? '[BONUS]' : '',
+      ex.dropped ? '[DROP]' : '',
+      ex.handle ? `[GRIP: ${ex.handle}]` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const nameStr = prefixFlags ? `${ex.name || 'Exercise'} ${prefixFlags}` : (ex.name || 'Exercise');
+
+    let lastWeight = '0';
+    const setsFormatted = (ex.sets || []).map((s) => {
+      const rawW = (s.weight || '').trim();
+      const effectiveW = rawW !== '' ? rawW : lastWeight;
+      if (rawW !== '') lastWeight = rawW;
+      const repsStr = (s.reps || '0').trim();
+      const rawTags = s.tags || (s.rirColor ? [s.rirColor] : []);
+      const nonArrowTags = rawTags
+        .filter((tg) => tg !== 'weight_up')
+        .map(formatTagForText)
+        .filter(Boolean);
+      const hasUp = rawTags.includes('weight_up');
+      const tagPart = nonArrowTags.length > 0 ? ` [${nonArrowTags.join(', ')}]` : '';
+      const upPart = hasUp ? ' ⬆️' : '';
+      const commentPart = s.comment && s.comment.trim() ? ` {${s.comment.trim()}}` : '';
+      return `${effectiveW}x${repsStr}${tagPart}${upPart}${commentPart}`;
+    });
+
+    const notePart = ex.notes && ex.notes.trim() ? ` | ${ex.notes.trim()}` : '';
+    lines.push(`- ${nameStr} | ${setsFormatted.join(', ')}${notePart}`);
+  });
+
+  lines.push('===');
+  return lines.join('\n');
+};
+
 export const AI_IMPORT_PROMPT = `Преобразуй мои записи о тренировках в строгий текстовый формат для импорта в GymTracker.
 Выведи ТОЛЬКО готовый текст без пояснений и без markdown-блоков кода.
 
@@ -282,13 +411,17 @@ export const AI_IMPORT_PROMPT = `Преобразуй мои записи о т�
    - Формат подхода: ВЕСxПОВТОРЫ (латинская x, вес с точкой, для упражнений со своим весом пиши 0x12).
    - Тег ощущения/RIR пишется в квадратных скобках после подхода (можно несколько через запятую):
      [R] — разминка
-     [~] — примерно / не точно
+     [?] — примерно / не точно
      [RIR3] или [RIR2] — запас 2–3 повторения
      [RIR1] — запас 1 повторение
-     [RIR0] — до отказа
-     [&&] — за отказ / форсированные повторы
+     [RIR0] или [&] — тяжело / последний тяжёлый подход
+     [&&] — до отказа / через силу (форсированные повторы)
      [ch] — с читингом
+     ⬆️ (в конце подхода или [⬆️]) — поднять вес на следующей тренировке
+   - Если у подхода есть комментарий, добавь его в фигурных скобках: 80x10 [RIR1] {левое плечо?}
    - Если упражнение в суперсете, добавь [SS] к названию: - Разводка [SS] | ...
+   - Если упражнение бонусное (пресс, шея, вис, доп. работа), добавь [BONUS]: - Пресс [BONUS] | ...
+   - Если указана рукоять/хват, добавь [GRIP: название]: - Тяга верхнего блока [GRIP: Wide Lat Bar] | ...
    - Если упражнение не доделано/брошено, добавь [DROP] к названию.
 
 ПРИМЕР:
@@ -296,11 +429,11 @@ export const AI_IMPORT_PROMPT = `Преобразуй мои записи о т�
 DATE: 2025-10-14
 TIME: 19:00
 DURATION: 70
-TYPE: Грудь и Трицепс
+TYPE: Chest & Triceps
 BODYWEIGHT: 81.5
-NOTES: Отличный памп, плечо не беспокоило
+NOTES: Great pump, shoulder felt solid
 EXERCISES:
-- Жим лёжа | 60x12 [R], 80x10 [RIR2], 85x8 [RIR1], 85x7 [RIR0] | Пауза внизу
+- Bench Press | 60x12 [R], 80x10 [RIR2], 85x8 [RIR1], 85x7 [RIR0] ⬆️ | Pause at bottom
 - Жим гантелей под углом | 30x10 [RIR2], 30x9 [RIR1]
 - Брусья | 0x15 [RIR1], 10x10 [RIR0]
 ===

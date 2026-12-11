@@ -336,9 +336,57 @@ a:hover {
   min-height: 250px;
 }
 
+/* Workouts Page Header Actions */
+.workouts-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.workouts-page-title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.workouts-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.workouts-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
 @media (max-width: 600px) {
   .profile-grid {
     grid-template-columns: 1fr !important;
+  }
+
+  .workouts-page-header {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .workouts-header-actions {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .workouts-action-btn {
+    flex: 0 1 auto;
+    min-width: 136px;
   }
 }
 

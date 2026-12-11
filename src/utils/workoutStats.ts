@@ -1,9 +1,13 @@
+import { isCardioExerciseName } from './wheelConfig';
+
 interface SetLike {
   weight?: string | number;
   reps?: string | number;
 }
 
 interface ExerciseLike {
+  name?: string;
+  isCardio?: boolean;
   sets?: SetLike[];
   children?: ExerciseLike[];
 }
@@ -13,6 +17,9 @@ interface WorkoutLike {
 }
 
 const sumExerciseTonnage = (ex: ExerciseLike): number => {
+  if (ex.isCardio || isCardioExerciseName(ex.name)) {
+    return 0;
+  }
   let total = 0;
   if (Array.isArray(ex.sets)) {
     for (const s of ex.sets) {

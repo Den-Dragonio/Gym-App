@@ -30,13 +30,13 @@ const SAMPLE_IMPORT_TEXT = `===
 DATE: 2025-10-14
 TIME: 19:00
 DURATION: 70
-TYPE: Грудь и Трицепс
+TYPE: Chest & Triceps
 BODYWEIGHT: 81.5
-NOTES: Отличный памп, плечо не беспокоило
+NOTES: Great pump, shoulder felt clean
 EXERCISES:
-- Жим лёжа | 60x12 [R], 80x10 [RIR2], 85x8 [RIR1], 85x7 [RIR0] | Пауза внизу
-- Жим гантелей под углом | 30x10 [RIR2], 30x9 [RIR1]
-- Брусья | 0x15 [RIR1], 10x10 [RIR0]
+- Bench Press | 60x12 [R], 80x10 [RIR2], 85x8 [RIR1], 85x7 [RIR0] ⬆️ | Pause at bottom
+- Incline Dumbbell Press | 30x10 [RIR2], 30x9 [RIR1]
+- Tricep Pushdown [GRIP: Rope Attachment] | 22x12 [?], 25x10 [RIR0]
 ===`;
 
 export const WorkoutImportModal: React.FC<WorkoutImportModalProps> = ({
@@ -225,7 +225,7 @@ export const WorkoutImportModal: React.FC<WorkoutImportModalProps> = ({
             className="import-textarea"
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
-            placeholder={`===\nDATE: 2025-10-14\nTIME: 19:00\nDURATION: 70\nTYPE: Грудь и Трицепс\nEXERCISES:\n- Жим лёжа | 60x12 [R], 80x10 [RIR2], 85x8 [RIR1]\n===`}
+            placeholder={`===\nDATE: 2025-10-14\nTIME: 19:00\nDURATION: 70\nTYPE: Chest & Triceps\nEXERCISES:\n- Bench Press | 60x12 [R], 80x10 [RIR2], 85x8 [RIR1] ⬆️\n===`}
           />
 
           {(rawText.trim().length > 0 || importError) && (

@@ -11,9 +11,9 @@ import { useSettings } from '../contexts/SettingsContext';
 import { updateUserProfile, getUserDocument } from '../firebase/db';
 import { db, auth } from '../firebase/config';
 import { collection, query, where, getDocs, onSnapshot, doc, setDoc } from 'firebase/firestore';
-import { updatePassword } from 'firebase/auth';
+import { updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
 import { ProgressChart } from '../components/ProgressChart';
-import { WheelCustomizer } from '../components/WheelCustomizer';
+import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { calculateTotalTonnage, formatTonnage } from '../utils/workoutStats';
 
 const TITLE_OPTIONS = [
@@ -31,10 +31,6 @@ const TITLE_OPTIONS = [
   'Fitness Enthusiast',
   'Beginner'
 ];
-
-const DEFAULT_SUPPLEMENTS = ['Magnesium', 'Collagen', 'Vitamin B', 'Vitamin C', 'BCAA', 'Whey Protein', 'Arginine'];
-const DEFAULT_WORKOUT_NAMES = ['Split', 'Full Body', 'Cardio', 'Chest & Triceps', 'Back & Biceps', 'Leg Day', 'Dancing', 'Boxing', 'Basketball', 'Football', 'Tennis', 'Swimming', 'Yoga', 'Pilates'];
-const DEFAULT_EXERCISES = ['Bench Press', 'Squat', 'Deadlift', 'Pull-up', 'Push-up', 'Bicep Curl', 'Sprint', 'Leg Press', 'Overhead Press', 'Barbell Row', 'Dumbbell Curl', 'Lat Pulldown', 'Cable Fly', 'Leg Curl', 'Leg Extension', 'Calf Raise'];
 
 interface GymLocation {
   id: string;
@@ -107,23 +103,20 @@ export const Profile = () => {
   }, [showDeleteModal]);
 
   // Password change state
+  const [currentPasswordForPwd, setCurrentPasswordForPwd] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [passwordMsg, setPasswordMsg] = useState('');
 
   // Username/login change state
   const [newUsername, setNewUsername] = useState('');
   const [usernamePassword, setUsernamePassword] = useState('');
-  const [needsReauthForLogin, setNeedsReauthForLogin] = useState(false);
   const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'same'>('idle');
   const [usernameMsg, setUsernameMsg] = useState('');
   const [isUpdatingUsername, setIsUpdatingUsername] = useState(false);
 
   const displayUser = isOwner ? currentUser : visitedUser;
 
-  // Stats / DB logic
-  const [supplements, setSupplements] = useState<string[]>([]);
-  const [workoutNames, setWorkoutNames] = useState<string[]>([]);
-  const [exerciseNames, setExerciseNames] = useState<string[]>([]);
+  // Personal info & physical params state (separated from training customizer)
   const [daysPlan, setDaysPlan] = useState<string[]>([]);
   const [gender, setGender] = useState('Male');
   const [weight, setWeight] = useState('85');
@@ -144,9 +137,6 @@ export const Profile = () => {
 
   const syncFormFromUser = (userObj: any) => {
       if (!userObj) return;
-      setSupplements(userObj.supplements || DEFAULT_SUPPLEMENTS);
-      setWorkoutNames(userObj.workoutNames || DEFAULT_WORKOUT_NAMES);
-      setExerciseNames(userObj.exerciseNames || DEFAULT_EXERCISES);
       setDaysPlan(userObj.daysPlan || ['Monday', 'Wednesday', 'Friday']);
       setGender(userObj.gender || 'Male');
       setWeight(userObj.weight || '85');
@@ -196,10 +186,6 @@ export const Profile = () => {
       squat,
       deadlift,
       gyms,
-      daysPlan,
-      supplements,
-      workoutNames,
-      exerciseNames,
       theme,
       accent,
       measurementSystem: system,
@@ -273,36 +259,38 @@ export const Profile = () => {
 
   const handleChangeUsername = async () => {
     if (!newUsername.trim() || isUpdatingUsername) return;
+    if (!usernamePassword.trim()) {
+      setUsernameMsg(t('old_password_required', 'Enter your current password to confirm.'));
+      return;
+    }
     setUsernameMsg('');
     setIsUpdatingUsername(true);
     try {
-      await changeUsername(newUsername, usernamePassword || undefined);
-      setUsernameMsg(t('login_updated_success', 'Логин успешно изменён!'));
+      await changeUsername(newUsername, usernamePassword);
+      setUsernameMsg(t('login_updated_success', 'Login updated successfully!'));
       setNewUsername('');
       setUsernamePassword('');
-      setNeedsReauthForLogin(false);
       setUsernameStatus('idle');
       setTimeout(() => setUsernameMsg(''), 3500);
     } catch (error: any) {
       const msg = error?.message || '';
       if (msg === 'USERNAME_TAKEN') {
         setUsernameStatus('taken');
-        setUsernameMsg(t('login_taken_error', 'Этот логин уже занят.'));
+        setUsernameMsg(t('login_taken_error', 'This login is already taken.'));
       } else if (msg === 'INVALID_USERNAME') {
         setUsernameStatus('invalid');
-        setUsernameMsg(t('login_invalid_error', 'От 3 символов: латиница, цифры, . _ -'));
+        setUsernameMsg(t('login_invalid_error', 'At least 3 characters: letters, digits, . _ -'));
       } else if (msg === 'SAME_USERNAME') {
         setUsernameStatus('same');
-        setUsernameMsg(t('login_same_error', 'Это ваш текущий логин.'));
+        setUsernameMsg(t('login_same_error', 'This is already your current login.'));
       } else if (msg === 'REAUTH_REQUIRED') {
-        setNeedsReauthForLogin(true);
-        setUsernameMsg(t('login_reauth_required', 'Введите текущий пароль для подтверждения смены логина.'));
+        setUsernameMsg(t('old_password_required', 'Enter your current password to confirm.'));
       } else if (msg === 'WRONG_PASSWORD') {
-        setUsernameMsg(t('login_wrong_password', 'Неверный текущий пароль.'));
+        setUsernameMsg(t('login_wrong_password', 'Incorrect current password.'));
       } else if (msg === 'EMAIL_UPDATE_DISABLED') {
-        setUsernameMsg(t('login_update_disabled', 'Смена логина заблокирована настройками Firebase Auth.'));
+        setUsernameMsg(t('login_update_disabled', 'Login change is restricted by Firebase Auth settings.'));
       } else {
-        setUsernameMsg(t('login_update_failed', 'Не удалось изменить логин.'));
+        setUsernameMsg(t('login_update_failed', 'Failed to update login.'));
       }
     } finally {
       setIsUpdatingUsername(false);
@@ -310,19 +298,30 @@ export const Profile = () => {
   };
 
   const handleChangePassword = async () => {
-      if (!auth.currentUser || !newPassword) return;
-      try {
-          await updatePassword(auth.currentUser, newPassword);
-          setPasswordMsg(t('password_updated_ok', 'Password updated successfully!'));
-          setNewPassword("");
-          setTimeout(() => setPasswordMsg(""), 3000);
-      } catch (error: any) {
-          if (error.code === 'auth/requires-recent-login') {
-              setPasswordMsg(t('password_reauth_err', 'Error: Please log out and log back in to change your password.'));
-          } else {
-              setPasswordMsg(t('password_weak_err', 'Failed to update password. Use at least 6 characters.'));
-          }
+    if (!auth.currentUser || !newPassword) return;
+    if (!currentPasswordForPwd.trim()) {
+      setPasswordMsg(t('old_password_required', 'Enter your current password to confirm.'));
+      return;
+    }
+    try {
+      if (auth.currentUser.email) {
+        const cred = EmailAuthProvider.credential(auth.currentUser.email, currentPasswordForPwd);
+        await reauthenticateWithCredential(auth.currentUser, cred);
       }
+      await updatePassword(auth.currentUser, newPassword);
+      setPasswordMsg(t('password_updated_ok', 'Password updated successfully!'));
+      setCurrentPasswordForPwd('');
+      setNewPassword('');
+      setTimeout(() => setPasswordMsg(''), 3000);
+    } catch (error: any) {
+      if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+        setPasswordMsg(t('login_wrong_password', 'Incorrect current password.'));
+      } else if (error.code === 'auth/requires-recent-login') {
+        setPasswordMsg(t('password_reauth_err', 'Error: Please log out and log back in to change your password.'));
+      } else {
+        setPasswordMsg(t('password_weak_err', 'Failed to update password. Use at least 6 characters.'));
+      }
+    }
   };
 
   const handleBlockUser = async () => {
@@ -334,27 +333,6 @@ export const Profile = () => {
           timestamp: new Date().toISOString()
       });
       navigate('/social');
-  };
-
-  const addSupp = () => {
-    if (newSupp && !supplements.includes(newSupp)) {
-      setSupplements([...supplements, newSupp]);
-      setNewSupp('');
-    }
-  };
-
-  const addWorkoutName = () => {
-    if (newWorkoutName && !workoutNames.includes(newWorkoutName)) {
-      setWorkoutNames([...workoutNames, newWorkoutName]);
-      setNewWorkoutName('');
-    }
-  };
-
-  const addExerciseName = () => {
-    if (newExerciseName && !exerciseNames.includes(newExerciseName)) {
-      setExerciseNames([...exerciseNames, newExerciseName]);
-      setNewExerciseName('');
-    }
   };
 
   const addGym = () => {
@@ -375,9 +353,6 @@ export const Profile = () => {
   };
 
 
-  const [newSupp, setNewSupp] = useState('');
-  const [newWorkoutName, setNewWorkoutName] = useState('');
-  const [newExerciseName, setNewExerciseName] = useState('');
   const [newGym, setNewGym] = useState({ 
     name: '', 
     location: '', 
@@ -549,12 +524,6 @@ export const Profile = () => {
       <div className="card glass" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', position: 'relative' }}>
          <div style={{ position: 'absolute', top: '1rem', right: '1rem', display: 'flex', gap: '0.5rem' }}>
             {isOwner ? (
-                <>
-                  {isEditing && (
-                    <button className="btn-primary minimal" onClick={handleSaveProfile} disabled={isSaving}>
-                      {isSaving ? '...' : t('save_changes', 'Save Changes')}
-                    </button>
-                  )}
                   <button
                     className="btn-secondary minimal"
                     onClick={() => {
@@ -567,7 +536,6 @@ export const Profile = () => {
                   >
                       <Edit3 size={18} /> {isEditing ? t('cancel', 'Cancel') : t('edit_profile', 'Edit')}
                   </button>
-                </>
             ) : (
                 <button className="btn-secondary minimal" style={{ color: 'var(--color-danger)' }} onClick={handleBlockUser}>
                     <ShieldBan size={18} /> {t('block', 'Block')}
@@ -650,6 +618,8 @@ export const Profile = () => {
           </div>
         </div>
 
+      <ActivityHeatmap workouts={isOwner ? ownWorkouts : visitedWorkouts} />
+
       {saveFeedback && (
         <div
           className="card glass"
@@ -668,10 +638,7 @@ export const Profile = () => {
       {isEditing && isOwner && (
         <div className="card glass" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0 }}>{t('edit_profile', 'Edit Profile')}</h3>
-            <button className="btn-primary minimal" onClick={handleSaveProfile} disabled={isSaving}>
-              {isSaving ? '...' : t('save_changes', 'Save Changes')}
-            </button>
+            <h3 style={{ margin: 0 }}>{t('edit_personal_info', 'Personal Info & Settings')}</h3>
           </div>
           
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
@@ -845,39 +812,40 @@ export const Profile = () => {
               <p style={{ margin: '0 0 0.85rem 0', fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
                   {t('current_login', 'Текущий логин')}: <strong>@{displayUser?.username}</strong>
               </p>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   <input
                       type="text"
                       className="input-field"
                       style={{ flex: '1 1 180px' }}
-                      placeholder={t('new_login_placeholder', 'Новый логин (a-z, 0-9, _)')}
+                      placeholder={t('new_login_placeholder', 'New login (a-z, 0-9, _)')}
                       value={newUsername}
                       onChange={e => {
                         setNewUsername(e.target.value.toLowerCase().replace(/\s+/g, ''));
                         setUsernameMsg('');
                       }}
                   />
-                  <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={isUpdatingUsername || usernameStatus === 'taken' || usernameStatus === 'invalid' || usernameStatus === 'same' || !newUsername.trim()}
-                      onClick={handleChangeUsername}
-                  >
-                      {isUpdatingUsername ? '...' : t('save_login', 'Сменить')}
-                  </button>
-              </div>
-
-              {needsReauthForLogin && (
-                <div style={{ marginTop: '0.65rem' }}>
                   <input
                     type="password"
                     className="input-field"
-                    placeholder={t('current_password_placeholder', 'Текущий пароль для подтверждения...')}
+                    style={{ flex: '1 1 180px' }}
+                    placeholder={t('current_password_placeholder', 'Current password...')}
                     value={usernamePassword}
-                    onChange={e => setUsernamePassword(e.target.value)}
+                    onChange={e => {
+                      setUsernamePassword(e.target.value);
+                      setUsernameMsg('');
+                    }}
                   />
+                  <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={isUpdatingUsername || usernameStatus === 'taken' || usernameStatus === 'invalid' || usernameStatus === 'same' || !newUsername.trim() || !usernamePassword.trim()}
+                      onClick={handleChangeUsername}
+                  >
+                      {isUpdatingUsername ? '...' : t('save_login', 'Change')}
+                  </button>
                 </div>
-              )}
+              </div>
 
               {usernameStatus === 'checking' && (
                 <p style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', marginTop: '0.45rem' }}>
@@ -921,15 +889,30 @@ export const Profile = () => {
                       type="password" 
                       className="input-field" 
                       style={{ flex: '1 1 180px' }}
+                      placeholder={t('current_password_placeholder', 'Current password...')}
+                      value={currentPasswordForPwd}
+                      onChange={e => {
+                        setCurrentPasswordForPwd(e.target.value);
+                        setPasswordMsg('');
+                      }}
+                  />
+                  <input 
+                      type="password" 
+                      className="input-field" 
+                      style={{ flex: '1 1 180px' }}
                       placeholder={t('new_password_placeholder', 'New password...')}
                       value={newPassword}
                       onChange={e => setNewPassword(e.target.value)}
                   />
-                  <button className="btn-secondary" onClick={handleChangePassword}>
+                  <button
+                    className="btn-secondary"
+                    disabled={!newPassword.trim() || !currentPasswordForPwd.trim()}
+                    onClick={handleChangePassword}
+                  >
                       {t('update_btn', 'Update')}
                   </button>
               </div>
-              {passwordMsg && <p style={{ fontSize: '0.85rem', color: passwordMsg.includes('Error') || passwordMsg.includes('Failed') ? 'var(--color-danger)' : 'var(--color-success)', marginTop: '0.5rem' }}>{passwordMsg}</p>}
+              {passwordMsg && <p style={{ fontSize: '0.85rem', color: passwordMsg.includes('successfully') || passwordMsg.includes('успешно') ? 'var(--color-success)' : 'var(--color-danger)', marginTop: '0.5rem', fontWeight: 600 }}>{passwordMsg}</p>}
           </div>
 
           {/* Danger Zone */}
@@ -1114,14 +1097,14 @@ export const Profile = () => {
         </div>
       </div>
 
-      {/* Plan Settings */}
-      {(isOwner || (daysPlan.length > 0)) && (
+      {/* Visitor Read-only Workout Plan */}
+      {!isOwner && daysPlan.length > 0 && (
       <div className="card glass" style={{ padding: '1.5rem' }}>
         <h3 style={{ margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Flame color="var(--color-streak-plan)" size={20} /> {isOwner ? t('my_workout_plan', 'My Workout Plan') : t('plan_label', 'Plan')}
+          <Flame color="var(--color-streak-plan)" size={20} /> {t('plan_label', 'Plan')}
         </h3>
         <p style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)', marginBottom: '1rem' }}>
-          {isOwner ? t('plan_desc_owner', 'Select the days you plan to workout. Hitting these days will build your Plan Streak!') : t('plan_desc_visitor', 'The days this athlete plans to train.')}
+          {t('plan_desc_visitor', 'The days this athlete plans to train.')}
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
           {[
@@ -1138,101 +1121,13 @@ export const Profile = () => {
               className={`btn-secondary ${daysPlan.includes(day) ? 'active' : ''}`}
               style={{
                   ...daysPlan.includes(day) ? { backgroundColor: 'var(--color-primary)', color: 'white', borderColor: 'var(--color-primary)' } : { opacity: 0.5 },
-                  cursor: isOwner && isEditing ? 'pointer' : 'default'
+                  cursor: 'default'
               }}
-              onClick={() => isOwner && isEditing && setDaysPlan(daysPlan.includes(day) ? daysPlan.filter(d => d !== day) : [...daysPlan, day])}
             >
               {t(shortKey, day.slice(0, 3))}
             </div>
           ))}
         </div>
-      </div>
-      )}
-
-      {/* Dedicated Wheel Customization Section */}
-      {isOwner && <WheelCustomizer />}
-
-      {/* Custom lists managers */}
-      {isEditing && isOwner && (
-      <div className="card glass" style={{ padding: '1.5rem' }}>
-        <h3 style={{ margin: '0 0 1rem 0' }}>{t('manage_templates', 'Manage Auto-complete Templates')}</h3>
-        
-        <label style={{ display: 'block', margin: '1rem 0 0.5rem', fontWeight: 600 }}>{t('workout_names_label', 'Workout Names')}</label>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
-          {workoutNames.map(name => (
-            <span key={name} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', backgroundColor: 'var(--color-bg-input)', padding: '0.25rem 0.75rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', fontSize: '0.875rem' }}>
-              {name} 
-              <button 
-                style={{ color: 'var(--color-danger)' }} 
-                onClick={() => setWorkoutNames(workoutNames.filter(n => n !== name))}
-              >
-                <Trash2 size={14} />
-              </button>
-            </span>
-          ))}
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <input 
-            type="text" 
-            className="input-field" 
-            placeholder={t('new_workout_name_placeholder', 'New Workout Name...')}
-            value={newWorkoutName}
-            onChange={e => setNewWorkoutName(e.target.value)}
-          />
-          <button className="btn-primary" onClick={addWorkoutName}><Plus size={16}/></button>
-        </div>
-
-        <label style={{ display: 'block', margin: '2rem 0 0.5rem', fontWeight: 600 }}>{t('supplements_label', 'Supplements')}</label>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
-          {supplements.map(supp => (
-            <span key={supp} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', backgroundColor: 'var(--color-bg-input)', padding: '0.25rem 0.75rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', fontSize: '0.875rem' }}>
-              {supp} 
-              <button 
-                style={{ color: 'var(--color-danger)' }} 
-                onClick={() => setSupplements(supplements.filter(s => s !== supp))}
-              >
-                <Trash2 size={14} />
-              </button>
-            </span>
-          ))}
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <input 
-            type="text" 
-            className="input-field" 
-            placeholder={t('new_supplement_placeholder', 'New Supplement...')}
-            value={newSupp}
-            onChange={e => setNewSupp(e.target.value)}
-          />
-          <button className="btn-primary" onClick={addSupp}><Plus size={16}/></button>
-        </div>
-
-        <label style={{ display: 'block', margin: '2rem 0 0.5rem', fontWeight: 600 }}>{t('exercises_label', 'Exercises')}</label>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
-          {exerciseNames.map(ex => (
-            <span key={ex} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', backgroundColor: 'var(--color-bg-input)', padding: '0.25rem 0.75rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', fontSize: '0.875rem' }}>
-              {ex} 
-              <button 
-                style={{ color: 'var(--color-danger)' }} 
-                onClick={() => setExerciseNames(exerciseNames.filter(e => e !== ex))}
-              >
-                <Trash2 size={14} />
-              </button>
-            </span>
-          ))}
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <input 
-            type="text" 
-            className="input-field" 
-            placeholder={t('new_exercise_placeholder', 'New Exercise...')}
-            value={newExerciseName}
-            onChange={e => setNewExerciseName(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && addExerciseName()}
-          />
-          <button className="btn-primary" onClick={addExerciseName}><Plus size={16}/></button>
-        </div>
-
       </div>
       )}
 

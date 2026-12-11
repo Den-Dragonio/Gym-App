@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { 
   Plus, Trash2, CheckCircle2, ChevronDown, Link, Unlink, Clock, MessageSquare,
-  ArrowRight, X
+  ArrowRight, X, Star, GripHorizontal
 } from 'lucide-react';
 import './WorkoutForm.css';
 import { useAuth } from '../contexts/AuthContext';
@@ -10,6 +10,15 @@ import { useSettings } from '../contexts/SettingsContext';
 import { collection, addDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { getUserDocument, updateWorkout } from '../firebase/db';
+import { WheelThumb } from './WheelThumb';
+import {
+  getLocalizedExerciseName,
+  isCardioExerciseName,
+  resolveExerciseThumb,
+  resolveHandleThumb,
+  resolveHandles,
+  type HandleOption,
+} from '../utils/wheelConfig';
 import {
   addMinutesToHHMM,
   diffMinutesHHMM,
@@ -21,7 +30,7 @@ const DEFAULT_WORKOUT_NAMES = ['Split', 'Full Body', 'Cardio', 'Chest & Triceps'
 const DEFAULT_EXERCISES = ['Bench Press', 'Squat', 'Deadlift', 'Pull-up', 'Push-up', 'Bicep Curl', 'Sprint', 'Leg Press'];
 const DEFAULT_SUPPLEMENTS = ['Magnesium', 'Collagen', 'Vitamin B', 'Vitamin C', 'BCAA', 'Whey Protein', 'Arginine'];
 
-type RirTag = 'warmup' | 'approx' | 'rir_2_3' | 'rir_1' | 'till_failure' | 'failure' | 'cheating';
+type RirTag = 'warmup' | 'approx' | 'rir_2_3' | 'rir_1' | 'till_failure' | 'failure' | 'cheating' | 'weight_up';
 
 interface SetDetails {
   id: string;
@@ -37,6 +46,8 @@ interface ExerciseRow {
   id: string;
   name: string;
   isCircuit: boolean; 
+  isBonus?: boolean;
+  handle?: string;
   sets: SetDetails[];
   notes?: string;
   dropped?: boolean;
@@ -63,7 +74,8 @@ const TAG_COLOR_MAP: Record<string, string> = {
   rir_1: 'rgba(20, 184, 166, 0.4)',       // Teal (RIR 1)
   till_failure: 'rgba(234, 179, 8, 0.4)',  // Yellow/Orange (&)
   failure: 'rgba(239, 68, 68, 0.4)',       // Red (&&)
-  cheating: 'rgba(168, 85, 247, 0.4)'      // Purple (ch)
+  cheating: 'rgba(168, 85, 247, 0.4)',     // Purple (ch)
+  weight_up: 'rgba(16, 185, 129, 0.34)'    // Emerald (⬆️ increase next session)
 };
 
 const getSetBoxBackground = (tags: RirTag[]) => {
@@ -116,6 +128,7 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
   const [userWorkoutNames, setUserWorkoutNames] = useState<string[]>(DEFAULT_WORKOUT_NAMES);
   const [userSupplements, setUserSupplements] = useState<string[]>(DEFAULT_SUPPLEMENTS);
   const [userExercises, setUserExercises] = useState<string[]>(DEFAULT_EXERCISES);
+  const [userHandles, setUserHandles] = useState<HandleOption[]>(() => resolveHandles());
 
   useEffect(() => {
     const fetchUserLists = async () => {
@@ -125,6 +138,7 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
         if (profile.workoutNames) setUserWorkoutNames(profile.workoutNames);
         if (profile.supplements) setUserSupplements(profile.supplements);
         if (profile.exerciseNames) setUserExercises(profile.exerciseNames);
+        setUserHandles(resolveHandles(profile.handles));
       }
     };
     fetchUserLists();
@@ -404,7 +418,12 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
         bodyWeight: bodyWeight,
         supplements: selectedSupplements,
         notes: notes,
-        exercises: rows.filter(r => r.name.trim() !== '')
+        exercises: rows
+          .filter((r) => r.name.trim() !== '')
+          .map((r) => ({
+            ...r,
+            ...(r.handle ? { handle: r.handle } : {}),
+          })),
       };
 
      try {
@@ -422,43 +441,90 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
      }
   };
 
-  // Render a set row ("ёлочкой" vertical stack with inline comment)
-  const renderSetBox = (set: SetDetails, sIdx: number, onUpdate: (setId: string, field: SetField, value: any) => void, onRemove: (setId: string) => void) => (
+  // Compute progressive step depth ONLY when weight changes across consecutive sets
+  const getWeightStepDepths = (sets: SetDetails[]): number[] => {
+    const depths: number[] = [];
+    let currentDepth = 0;
+    let lastEffectiveWeight = '';
+    sets.forEach((s, idx) => {
+      const w = (s.weight || '').trim();
+      if (idx === 0) {
+        lastEffectiveWeight = w;
+      } else if (w !== '' && w !== lastEffectiveWeight) {
+        lastEffectiveWeight = w;
+        currentDepth++;
+      }
+      depths.push(currentDepth);
+    });
+    return depths;
+  };
+
+  // Render a set row ("лесенкой" by weight change, or time picker for cardio, with inline comment)
+  const renderSetBox = (set: SetDetails, sIdx: number, weightDepth: number, onUpdate: (setId: string, field: SetField, value: any) => void, onRemove: (setId: string) => void, isCardioRow = false) => (
     <div
       key={set.id}
       className="set-box set-box-tree"
       style={{
         background: getSetBoxBackground(set.tags),
-        ['--tree-indent' as string]: `${Math.min(sIdx, 5) * 10}px`,
+        ['--tree-indent' as string]: isCardioRow ? '0px' : `${Math.min(weightDepth, 5) * 14}px`,
       }}
     >
       <div className="set-main-line">
         <span className="set-label">#{sIdx + 1}</span>
-        <div className="set-inputs">
-          <input type="text" className="weight-input" placeholder={unit} value={set.weight} onChange={(e) => onUpdate(set.id, 'weight', e.target.value)} />
-          <span className="set-divider">×</span>
-          <input type="text" className="reps-input" placeholder="rps" value={set.reps} onChange={(e) => onUpdate(set.id, 'reps', e.target.value)} />
-        </div>
-        <div className="set-tags-grid">
-          {[
-            { id: 'warmup', label: 'R', color: 'warmup', title: 'Warmup / Разминка (R)' },
-            { id: 'approx', label: '~', color: 'approx', title: 'Approx / Примерно' },
-            { id: 'rir_2_3', label: '@', color: 'rir-2-3', title: 'RIR 2-3' },
-            { id: 'till_failure', label: '&', color: 'till-failure', title: 'Until Failure / До отказа' },
-            { id: 'failure', label: '&&', color: 'failure', title: 'Beyond Failure / Отказ' },
-            { id: 'cheating', label: 'ch', color: 'cheating', title: 'Cheat / Читинг' }
-          ].map(tag => (
-            <button 
-              key={tag.id}
-              type="button"
-              title={tag.title}
-              className={`tag-btn tag-${tag.color} ${set.tags.includes(tag.id as RirTag) ? 'active' : ''}`}
-              onClick={() => onUpdate(set.id, 'tags', tag.id)}
-            >
-              {tag.label}
-            </button>
-          ))}
-        </div>
+        {isCardioRow ? (
+          <>
+            <div className="set-inputs" style={{ gap: '0.35rem' }}>
+              <Clock size={14} color="var(--color-primary)" />
+              <input
+                type="text"
+                className="reps-input"
+                style={{ width: '92px' }}
+                placeholder={i18n.language === 'ru' ? '20 мин' : '20m / 20:30'}
+                value={set.reps}
+                onChange={(e) => onUpdate(set.id, 'reps', e.target.value)}
+              />
+            </div>
+            <div className="set-tags-grid">
+              <button
+                type="button"
+                title={i18n.language === 'ru' ? 'Примерно (?)' : 'Approximate (?)'}
+                className={`tag-btn tag-approx ${set.tags.includes('approx') ? 'active' : ''}`}
+                onClick={() => onUpdate(set.id, 'tags', 'approx')}
+              >
+                ?
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="set-inputs">
+              <input type="text" className="weight-input" placeholder={unit} value={set.weight} onChange={(e) => onUpdate(set.id, 'weight', e.target.value)} />
+              <span className="set-divider">×</span>
+              <input type="text" className="reps-input" placeholder="rps" value={set.reps} onChange={(e) => onUpdate(set.id, 'reps', e.target.value)} />
+            </div>
+            <div className="set-tags-grid">
+              {[
+                { id: 'warmup', label: 'R', color: 'warmup', title: i18n.language === 'ru' ? 'Разминка (R)' : 'Warmup (R)' },
+                { id: 'approx', label: '?', color: 'approx', title: i18n.language === 'ru' ? 'Примерно (?)' : 'Approximate (?)' },
+                { id: 'rir_2_3', label: '@', color: 'rir-2-3', title: i18n.language === 'ru' ? 'РИР 1-2 (@)' : 'RIR 1-2 (@)' },
+                { id: 'till_failure', label: '&', color: 'till-failure', title: i18n.language === 'ru' ? 'РИР 0 (&)' : 'RIR 0 (&)' },
+                { id: 'failure', label: '&&', color: 'failure', title: i18n.language === 'ru' ? 'В отказ / РИР -1 (&&)' : 'To failure / RIR -1 (&&)' },
+                { id: 'cheating', label: 'ch', color: 'cheating', title: i18n.language === 'ru' ? 'Читинг (ch)' : 'Cheating (ch)' },
+                { id: 'weight_up', label: '⬆️', color: 'weight-up', title: i18n.language === 'ru' ? 'Поднять вес на следующей тренировке (⬆️)' : 'Increase weight next session (⬆️)' }
+              ].map(tag => (
+                <button 
+                  key={tag.id}
+                  type="button"
+                  title={tag.title}
+                  className={`tag-btn tag-${tag.color} ${set.tags.includes(tag.id as RirTag) ? 'active' : ''}`}
+                  onClick={() => onUpdate(set.id, 'tags', tag.id)}
+                >
+                  {tag.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <button type="button" className="del-set" onClick={() => onRemove(set.id)} title={t('delete', 'Delete')}>&times;</button>
       </div>
       <div className="set-comment-row">
@@ -582,17 +648,38 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
           </div>
 
           <div className="table-scroll-area">
-              {rows.map((row) => (
-                <div key={row.id} className={`exercise-card ${row.dropped ? 'exercise-dropped' : ''}`}>
-                  {/* Row 1: Circuit + Exercise Name + Delete */}
+              {rows.map((row) => {
+                const rowThumb = resolveExerciseThumb(row.name, currentUser?.wheelGroups);
+                return (
+                <div key={row.id} className={`exercise-card ${row.dropped ? 'exercise-dropped' : ''} ${row.isBonus ? 'exercise-bonus' : ''}`}>
+                  {/* Row 1: Circuit + Bonus + Thumb + Exercise Name + Delete */}
                   <div className="exercise-card-header" style={{ position: 'relative' }}>
                     <button 
+                       type="button"
                        className={`circuit-btn ${row.isCircuit ? 'active' : ''}`} 
                        onClick={() => updateRow(row.id, 'isCircuit', !row.isCircuit)}
                        title="Super-Set"
                     >
                       {row.isCircuit ? <Link size={16} /> : <Unlink size={16} color="var(--color-text-tertiary)" />}
                     </button>
+
+                      <button
+                      type="button"
+                      className={`bonus-btn ${row.isBonus ? 'active' : ''}`}
+                      onClick={() => updateRow(row.id, 'isBonus', !row.isBonus)}
+                      title={t('bonus_exercise_tip', 'Bonus exercise')}
+                    >
+                      <Star size={15} fill={row.isBonus ? 'currentColor' : 'none'} />
+                    </button>
+
+                    {rowThumb && (
+                      <WheelThumb
+                        src={rowThumb}
+                        alt={row.name}
+                        size={30}
+                        className="form-ex-thumb"
+                      />
+                    )}
 
                     <input 
                       type="text" 
@@ -604,7 +691,63 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
                       onChange={e => updateRow(row.id, 'name', e.target.value)}
                       style={row.dropped ? { textDecoration: 'line-through', opacity: 0.5 } : undefined}
                     />
-                    <button className="icon-btn" onClick={() => removeRow(row.id)} style={{ color: 'var(--color-text-tertiary)' }}>
+                    {row.isBonus && (
+                      <span className="bonus-pill-mini">{t('bonus_short', 'BONUS')}</span>
+                    )}
+                    {(userHandles.length > 0 || row.handle) && (
+                      <label
+                        title={t('handle_label', 'Handle / Grip')}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '2px 7px',
+                          borderRadius: '999px',
+                          border: '1px solid var(--color-border)',
+                          background: row.handle ? 'rgba(59, 130, 246, 0.12)' : 'transparent',
+                          color: row.handle ? 'var(--color-primary)' : 'var(--color-text-tertiary)',
+                          fontSize: '0.72rem',
+                          maxWidth: '145px',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {row.handle ? (
+                          <WheelThumb
+                            src={resolveHandleThumb(row.handle, userHandles)}
+                            fallbackIcon="repeat"
+                            alt={row.handle}
+                            size={16}
+                          />
+                        ) : (
+                          <GripHorizontal size={12} />
+                        )}
+                        <select
+                          value={row.handle || ''}
+                          onChange={(e) => updateRow(row.id, 'handle', e.target.value)}
+                          style={{
+                            border: 'none',
+                            background: 'transparent',
+                            color: 'inherit',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            outline: 'none',
+                            maxWidth: '110px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <option value="">{t('no_handle', 'No Handle')}</option>
+                          {userHandles.map((h) => {
+                            const hLabel = getLocalizedExerciseName({ name: h.name, nameRu: h.nameRu }, i18n.language || 'en');
+                            return (
+                              <option key={h.id} value={hLabel}>
+                                {hLabel}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </label>
+                    )}
+                    <button type="button" className="icon-btn" onClick={() => removeRow(row.id)} style={{ color: 'var(--color-text-tertiary)' }}>
                       <Trash2 size={16}/>
                     </button>
 
@@ -617,9 +760,22 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
                     )}
                   </div>
 
-                  {/* Row 2: Sets stacked vertically ("ёлочкой") + action buttons */}
+                  {/* Row 2: Sets stacked ("лесенкой" when weight changes) + action buttons */}
                   <div className="exercise-sets-row" style={{ paddingLeft: '2rem' }}>
-                    {row.sets.map((set, sIdx) => renderSetBox(set, sIdx, (setId, field, value) => updateSet(row.id, setId, field, value), (setId) => removeSetFromRow(row.id, setId)))}
+                    {(() => {
+                      const depths = getWeightStepDepths(row.sets);
+                      const rowIsCardio = isCardioExerciseName(row.name, currentUser?.wheelGroups);
+                      return row.sets.map((set, sIdx) =>
+                        renderSetBox(
+                          set,
+                          sIdx,
+                          depths[sIdx] || 0,
+                          (setId, field, value) => updateSet(row.id, setId, field, value),
+                          (setId) => removeSetFromRow(row.id, setId),
+                          rowIsCardio
+                        )
+                      );
+                    })()}
                     
                     <div className="sets-actions-bar">
                       {row.dropped && <span className="drop-marker" title={t('dropped', 'Dropped')}>✕</span>}
@@ -655,7 +811,18 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
                           </button>
                         </div>
                         <div className="exercise-sets-row">
-                          {child.sets.map((set, sIdx) => renderSetBox(set, sIdx, (setId, field, value) => updateChildSet(row.id, child.id, setId, field, value), (setId) => removeSetFromChild(row.id, child.id, setId)))}
+                          {(() => {
+                            const depths = getWeightStepDepths(child.sets);
+                            return child.sets.map((set, sIdx) =>
+                              renderSetBox(
+                                set,
+                                sIdx,
+                                depths[sIdx] || 0,
+                                (setId, field, value) => updateChildSet(row.id, child.id, setId, field, value),
+                                (setId) => removeSetFromChild(row.id, child.id, setId)
+                              )
+                            );
+                          })()}
                           <div className="sets-actions-bar">
                             <button type="button" className="add-set-mini" onClick={() => addSetToChild(row.id, child.id)} title={t('add_set', 'Add Set')}>+ {t('add_set', 'Подход')}</button>
                           </div>
@@ -674,7 +841,8 @@ export const WorkoutForm = ({ onClose, date, initialData, onSuccess }: WorkoutFo
                     <input type="text" className="exercise-note-input" placeholder={t('ex_notes', 'Note about this exercise...')} value={row.notes || ''} onChange={e => updateRow(row.id, 'notes', e.target.value)} />
                   </div>
                 </div>
-              ))}
+                );
+              })}
               
               <button className="btn-secondary add-row-main" onClick={addRow}>
                 <Plus size={16} /> {t('add_exercise', 'Add Exercise')}

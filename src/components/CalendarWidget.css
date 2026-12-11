@@ -174,6 +174,28 @@
   opacity: 0.85;
 }
 
+.cell-group-label {
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.96);
+  background: rgba(15, 23, 42, 0.24);
+  padding: 1px 4px;
+  border-radius: 4px;
+  max-width: 94%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .cell-group-label {
+    font-size: 0.52rem;
+    padding: 0 3px;
+  }
+}
+
 .cell-streak-badges {
   display: flex;
   align-items: center;

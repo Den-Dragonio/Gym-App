@@ -12,7 +12,7 @@ import {
 import { collection, doc, query, where, getDocs, limit, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../firebase/config';
 import { createUserDocument, getUserDocument, updateUserProfile, deleteAllUserData } from '../firebase/db';
-import type { WheelGroupConfig } from '../utils/wheelConfig';
+import type { HandleOption, WheelExerciseConfig, WheelGroupConfig } from '../utils/wheelConfig';
 
 export interface AppUser {
   uid: string;
@@ -51,7 +51,11 @@ export interface AppUser {
     | 'mm/dd/yy'
     | 'mm.dd.yy';
   exerciseNames?: string[];
+  trainingSystem?: string;
   wheelGroups?: WheelGroupConfig[];
+  exerciseCatalog?: WheelExerciseConfig[];
+  handles?: HandleOption[];
+  enableHandleStep?: boolean;
 }
 
 interface AuthContextType {
@@ -147,7 +151,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       gyms: [],
       daysPlan: ['Monday', 'Wednesday', 'Friday'],
       supplements: ['Magnesium', 'Collagen', 'Vitamin B'],
-      workoutNames: ['Split', 'Full Body', 'Cardio']
+      workoutNames: ['Split', 'Full Body', 'Cardio'],
+      language: 'en',
+      enableHandleStep: false,
     });
   };
 
@@ -179,7 +185,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('USERNAME_TAKEN');
     }
 
-    if (currentPassword && auth.currentUser.email) {
+    if (!currentPassword || !currentPassword.trim()) {
+      throw new Error('REAUTH_REQUIRED');
+    }
+
+    if (auth.currentUser.email) {
       try {
         const cred = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
         await reauthenticateWithCredential(auth.currentUser, cred);

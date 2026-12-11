@@ -23,7 +23,8 @@ import './CalendarWidget.css';
 
 export interface CompletedDay {
   date: string; // 'YYYY-MM-DD'
-  type: 'Cardio' | 'Arms' | 'Legs' | 'Back' | 'Chest' | 'Full Body' | 'Other';
+  type: string;
+  groupLabel?: string;
 }
 
 interface CalendarWidgetProps {
@@ -173,6 +174,9 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ onDateSelect, co
         const hasStreakBadge = hasDailyBadge || hasWeeklyBadge;
 
         const tooltipParts: string[] = [];
+        if (completedRecord?.type) {
+          tooltipParts.push(completedRecord.type);
+        }
         if (hasDailyBadge) {
           tooltipParts.push(
             t('calendar_daily_streak_tip', {
@@ -205,6 +209,9 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ onDateSelect, co
           >
             <span className="number">{format(day, 'd')}</span>
             {completedRecord && <div className="fire-indicator">{typeIcon}</div>}
+            {completedRecord?.groupLabel && (
+              <span className="cell-group-label">{completedRecord.groupLabel}</span>
+            )}
             {hasStreakBadge && (
               <div className="cell-streak-badges">
                 {hasDailyBadge && (

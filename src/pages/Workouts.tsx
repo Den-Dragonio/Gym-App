@@ -73,13 +73,13 @@ export const Workouts = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '800px', margin: '0 auto', paddingBottom: '3rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{t('workouts', 'Workouts')}</h1>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button className="btn-secondary" onClick={() => setIsImportOpen(true)}>
+      <div className="workouts-page-header">
+        <h1 className="workouts-page-title">{t('workouts', 'Workouts')}</h1>
+        <div className="workouts-header-actions">
+          <button className="btn-secondary workouts-action-btn" onClick={() => setIsImportOpen(true)}>
             <Upload size={17} /> {t('import_workouts_short', 'Импорт')}
           </button>
-          <button className="btn-primary" onClick={() => { setActiveWorkout(null); setIsFormOpen(true); }}>
+          <button className="btn-primary workouts-action-btn" onClick={() => { setActiveWorkout(null); setIsFormOpen(true); }}>
             <Plus size={18} /> {t('log_workout', 'Log Workout')}
           </button>
         </div>

@@ -1,0 +1,218 @@
+.ah-card {
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.ah-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.ah-title {
+  margin: 0 0 0.2rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 1.02rem;
+}
+
+.ah-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--color-text-secondary);
+}
+
+.ah-year-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ah-year-pill {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.62rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-input);
+  color: var(--color-text-secondary);
+  transition: all 0.16s ease;
+}
+
+.ah-year-pill.active,
+.ah-year-pill:hover {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.ah-grid-wrap {
+  width: 100%;
+  overflow: hidden;
+}
+
+.ah-grid-outer {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  width: 100%;
+}
+
+.ah-weekdays {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-self: stretch;
+  padding-top: 18px;
+  padding-bottom: 1px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.ah-weeks-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ah-months-row {
+  display: grid;
+  grid-template-columns: repeat(var(--weeks-count, 53), minmax(0, 1fr));
+  gap: 2px;
+  height: 14px;
+  align-items: center;
+  width: 100%;
+}
+
+.ah-month-label {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.ah-weeks-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--weeks-count, 53), minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+}
+
+.ah-week-col {
+  display: grid;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 0;
+}
+
+.ah-cell,
+.ah-cell-spacer {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 2px;
+  display: block;
+}
+
+.ah-cell-spacer {
+  visibility: hidden;
+}
+
+.ah-cell {
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.1s ease, outline 0.1s ease;
+}
+
+.ah-cell:not(.static):hover,
+.ah-cell.focused {
+  transform: scale(1.28);
+  outline: 1.5px solid var(--color-text-primary);
+  z-index: 2;
+}
+
+.ah-cell.lvl-0 {
+  background: var(--color-bg-input);
+}
+
+.ah-cell.lvl-1 {
+  background: color-mix(in srgb, var(--color-primary) 32%, var(--color-bg-input));
+  border-color: color-mix(in srgb, var(--color-primary) 42%, transparent);
+}
+
+.ah-cell.lvl-2 {
+  background: color-mix(in srgb, var(--color-primary) 56%, var(--color-bg-input));
+  border-color: color-mix(in srgb, var(--color-primary) 68%, transparent);
+}
+
+.ah-cell.lvl-3 {
+  background: color-mix(in srgb, var(--color-primary) 80%, var(--color-bg-input));
+  border-color: var(--color-primary);
+}
+
+.ah-cell.lvl-4 {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 6px var(--color-primary-soft);
+}
+
+.ah-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.74rem;
+  color: var(--color-text-secondary);
+}
+
+.ah-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+}
+
+.ah-legend .ah-cell.static {
+  width: 10px;
+  height: 10px;
+}
+
+@media (max-width: 600px) {
+  .ah-card {
+    padding: 0.9rem;
+  }
+
+  .ah-weeks-grid,
+  .ah-months-row {
+    gap: 1.5px;
+  }
+
+  .ah-week-col {
+    gap: 1.5px;
+  }
+
+  .ah-weekdays {
+    font-size: 0.54rem;
+    padding-top: 15px;
+  }
+
+  .ah-month-label {
+    font-size: 0.52rem;
+  }
+}

@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Profile } from './pages/Profile';
 import { Social } from './pages/Social';
 import { Workouts } from './pages/Workouts';
+import { Customize } from './pages/Customize';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { currentUser, loading } = useAuth();
@@ -35,6 +36,7 @@ function App() {
           <Route path="social" element={<Social />} />
           <Route path="profile" element={<Profile />} />
           <Route path="profile/:uid" element={<Profile />} />
+          <Route path="customize" element={<Customize />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

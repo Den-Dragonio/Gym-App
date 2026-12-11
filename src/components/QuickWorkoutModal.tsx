@@ -1,28 +1,33 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowLeft,
   Check,
+  Clock,
   Plus,
-  X,
   RotateCcw,
   Dumbbell,
+  GripHorizontal,
 } from 'lucide-react';
 import { collection, addDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { formatHHMM } from '../utils/timeUtils';
+import { WheelThumb } from './WheelThumb';
 import {
   WheelGroupConfig,
   WheelExerciseConfig,
+  formatCardioDisplay,
   getWheelOptionLabel,
+  isCardioExerciseName,
+  normalizeExerciseAssetUrl,
   renderWheelIcon,
   resolveWheelGroups,
+  resolveHandles,
 } from '../utils/wheelConfig';
 import './QuickWorkoutModal.css';
 
-type RirTag = 'warmup' | 'rir_2_3' | 'till_failure';
+type RirTag = 'warmup' | 'approx' | 'rir_2_3' | 'till_failure' | 'failure' | 'cheating' | 'weight_up';
 
 interface LoggedSet {
   id: string;
@@ -37,6 +42,8 @@ interface LoggedExercise {
   groupId: string;
   groupName: string;
   name: string;
+  handle?: string;
+  isCardio?: boolean;
   isCircuit: boolean;
   sets: LoggedSet[];
   notes: string;
@@ -209,18 +216,30 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     [currentUser?.wheelGroups]
   );
 
-  const [step, setStep] = useState<'muscle' | 'exercise' | 'sets'>('muscle');
+  const userHandles = useMemo(
+    () => resolveHandles(currentUser?.handles),
+    [currentUser?.handles]
+  );
+  const enableHandleStep = Boolean(currentUser?.enableHandleStep && userHandles.length > 0);
+
+  const [step, setStep] = useState<'muscle' | 'exercise' | 'handle' | 'sets'>('muscle');
   const [selectedGroup, setSelectedGroup] = useState<WheelGroupConfig | null>(null);
   const [selectedExerciseName, setSelectedExerciseName] = useState<string>('');
+  const [selectedHandle, setSelectedHandle] = useState<string>('');
   const [activeWedgeId, setActiveWedgeId] = useState<string | null>(null);
   const [hoveredWedgeId, setHoveredWedgeId] = useState<string | null>(null);
   const wheelStageRef = useRef<HTMLDivElement>(null);
   const isDraggingWheelRef = useRef(false);
   const lastHapticWedgeRef = useRef<string | null>(null);
+  const lastHoveredIdRef = useRef<string | null>(null);
   const lastVibrateTsRef = useRef<number>(0);
   const iosHapticLabelRef = useRef<HTMLLabelElement>(null);
 
-  const triggerHaptic = (pattern: number | number[] = 18, force = false) => {
+  const triggerHaptic = (
+    pattern: number | number[] = 18,
+    force = false,
+    allowIosSwitchClick = false
+  ) => {
     const now = Date.now();
     if (!force && now - lastVibrateTsRef.current < 24) return;
     lastVibrateTsRef.current = now;
@@ -233,11 +252,13 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
         // Ignore if blocked by browser policy
       }
     }
-    // iOS 17.4+/18+ Taptic Engine fallback via native switch checkbox
-    try {
-      iosHapticLabelRef.current?.click();
-    } catch {
-      // Ignore if unsupported
+    // iOS 17.4+/18+ Taptic Engine fallback: ONLY safe outside active touch drag (won't cancel pointer gesture)
+    if (allowIosSwitchClick) {
+      try {
+        iosHapticLabelRef.current?.click();
+      } catch {
+        // Ignore if unsupported
+      }
     }
   };
 
@@ -248,11 +269,17 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
   // Drum picker values
   const weightValues = useMemo(() => Array.from({ length: 251 }, (_, i) => i), []);
   const repValues = useMemo(() => Array.from({ length: 100 }, (_, i) => i + 1), []);
+  const cardioMinValues = useMemo(() => Array.from({ length: 181 }, (_, i) => i), []);
+  const cardioSecValues = useMemo(() => [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55], []);
 
   const [weightInt, setWeightInt] = useState<number>(20);
   const [hasHalfKg, setHasHalfKg] = useState<boolean>(false);
   const [reps, setReps] = useState<number>(10);
+  const [cardioMin, setCardioMin] = useState<number>(20);
+  const [cardioSec, setCardioSec] = useState<number>(0);
   const [quickTag, setQuickTag] = useState<RirTag | null>(null);
+  const [quickCheating, setQuickCheating] = useState<boolean>(false);
+  const [quickWeightUp, setQuickWeightUp] = useState<boolean>(false);
   const [quickComment, setQuickComment] = useState<string>('');
 
   // Session accumulation
@@ -272,7 +299,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
   const totalSavedSets =
     completedExercises.reduce((acc, ex) => acc + ex.sets.length, 0) + currentSets.length;
 
-  const getLabel = (item: { label?: string; labelRu?: string; labelEn?: string }) =>
+  const getLabel = (item: { name?: string; nameRu?: string; label?: string; labelRu?: string; labelEn?: string }) =>
     getWheelOptionLabel(item, isRu);
 
   const handleRequestClose = () => {
@@ -285,7 +312,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
   };
 
   const handleSelectMuscle = (group: WheelGroupConfig) => {
-    triggerHaptic(22, true);
+    triggerHaptic(22, true, true);
     setActiveWedgeId(group.id);
     setHoveredWedgeId(null);
     setTimeout(() => {
@@ -297,9 +324,16 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     }, 110);
   };
 
-  const enterExerciseSets = (exerciseName: string) => {
+  const enterExerciseSets = (exerciseName: string, handleName = '') => {
     const existingIdx = completedExercises.findIndex(
-      (ex) => ex.name.toLowerCase() === exerciseName.toLowerCase()
+      (ex) =>
+        ex.name.toLowerCase() === exerciseName.toLowerCase() &&
+        (ex.handle || '') === (handleName || '')
+    );
+    const nextCardioMode = Boolean(
+      selectedGroup?.isCardio ||
+      selectedGroup?.id === 'cardio' ||
+      isCardioExerciseName(exerciseName, muscleGroups)
     );
     if (existingIdx !== -1) {
       const existing = completedExercises[existingIdx];
@@ -307,14 +341,32 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
       setCurrentSets(existing.sets);
       const last = existing.sets[existing.sets.length - 1];
       if (last) {
-        const w = parseFloat(last.weight) || 0;
-        setWeightInt(Math.floor(w));
-        setHasHalfKg(w % 1 >= 0.5);
-        setReps(Math.max(1, parseInt(last.reps, 10) || 10));
+        if (nextCardioMode) {
+          const colonMatch = (last.reps || '').match(/^(\d+):(\d{1,2})$/);
+          if (colonMatch) {
+            setCardioMin(Math.min(180, parseInt(colonMatch[1], 10) || 20));
+            const rawSec = parseInt(colonMatch[2], 10) || 0;
+            setCardioSec(cardioSecValues.includes(rawSec) ? rawSec : 0);
+          } else {
+            const parsedM = parseInt(last.reps, 10) || 20;
+            setCardioMin(Math.min(180, Math.max(0, parsedM)));
+            setCardioSec(0);
+          }
+        } else {
+          const w = parseFloat(last.weight) || 0;
+          setWeightInt(Math.floor(w));
+          setHasHalfKg(w % 1 >= 0.5);
+          setReps(Math.max(1, parseInt(last.reps, 10) || 10));
+        }
       }
     } else {
       setCurrentSets([]);
-      if (selectedGroup?.isCore || selectedGroup?.isCardio || selectedGroup?.id === 'core' || selectedGroup?.id === 'cardio') {
+      if (nextCardioMode) {
+        setCardioMin(20);
+        setCardioSec(0);
+        setWeightInt(0);
+        setHasHalfKg(false);
+      } else if (selectedGroup?.isCore || selectedGroup?.id === 'core') {
         setWeightInt(0);
         setHasHalfKg(false);
       } else if (weightInt === 0) {
@@ -322,18 +374,42 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
       }
     }
     setQuickTag(null);
+    setQuickCheating(false);
+    setQuickWeightUp(false);
     setQuickComment('');
     setSelectedExerciseName(exerciseName);
+    setSelectedHandle(handleName);
     setStep('sets');
   };
 
+  const proceedAfterExerciseChoice = (exerciseName: string) => {
+    setSelectedExerciseName(exerciseName);
+    setSelectedHandle('');
+    if (enableHandleStep && userHandles.length > 0) {
+      setStep('handle');
+    } else {
+      enterExerciseSets(exerciseName, '');
+    }
+  };
+
   const handleSelectExerciseWedge = (ex: WheelExerciseConfig) => {
-    triggerHaptic(22, true);
+    triggerHaptic(22, true, true);
     setActiveWedgeId(ex.id);
     setHoveredWedgeId(null);
     setTimeout(() => {
       setActiveWedgeId(null);
-      enterExerciseSets(getLabel(ex));
+      proceedAfterExerciseChoice(getLabel(ex));
+    }, 110);
+  };
+
+  const handleSelectHandleWedge = (h: { id: string; name: string; nameRu?: string }) => {
+    triggerHaptic(22, true, true);
+    setActiveWedgeId(h.id);
+    setHoveredWedgeId(null);
+    const label = getLabel(h);
+    setTimeout(() => {
+      setActiveWedgeId(null);
+      enterExerciseSets(selectedExerciseName, label);
     }, 110);
   };
 
@@ -341,25 +417,53 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     e.preventDefault();
     const trimmed = customExercise.trim();
     if (!trimmed) return;
-    enterExerciseSets(trimmed);
+    proceedAfterExerciseChoice(trimmed);
   };
 
+  const isCardioMode = Boolean(
+    selectedGroup?.isCardio ||
+    selectedGroup?.id === 'cardio' ||
+    isCardioExerciseName(selectedExerciseName, muscleGroups)
+  );
+
   const buildCurrentSetObj = (): LoggedSet => {
-    const finalWeight = hasHalfKg ? `${weightInt}.5` : `${weightInt}`;
     const trimmedComment = quickComment.trim();
+    if (isCardioMode) {
+      const safeMin = cardioMin === 0 && cardioSec === 0 ? 1 : cardioMin;
+      const durationStr =
+        cardioSec > 0
+          ? `${safeMin}:${String(cardioSec).padStart(2, '0')}`
+          : `${safeMin}m`;
+      const tags: RirTag[] = quickTag === 'approx' ? ['approx'] : [];
+      return {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        weight: '',
+        reps: durationStr,
+        tags,
+        ...(trimmedComment ? { comment: trimmedComment } : {}),
+      };
+    }
+
+    const finalWeight = hasHalfKg ? `${weightInt}.5` : `${weightInt}`;
+    const tags: RirTag[] = [];
+    if (quickTag) tags.push(quickTag);
+    if (quickCheating && !tags.includes('cheating')) tags.push('cheating');
+    if (quickWeightUp && !tags.includes('weight_up')) tags.push('weight_up');
     return {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       weight: finalWeight,
       reps: String(reps),
-      tags: quickTag ? [quickTag] : [],
+      tags,
       ...(trimmedComment ? { comment: trimmedComment } : {}),
     };
   };
 
   const handleLogSet = () => {
-    triggerHaptic(20, true);
+    triggerHaptic(20, true, true);
     const newSet = buildCurrentSetObj();
     setCurrentSets((prev) => [...prev, newSet]);
+    setQuickCheating(false);
+    setQuickWeightUp(false);
     setQuickComment('');
   };
 
@@ -380,6 +484,8 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
       groupId: selectedGroup?.id || 'other',
       groupName: selectedGroup ? getLabel(selectedGroup) : 'Other',
       name: selectedExerciseName,
+      ...(selectedHandle ? { handle: selectedHandle } : {}),
+      ...(isCardioMode ? { isCardio: true } : {}),
       isCircuit: false,
       sets: setsToSave,
       notes: '',
@@ -392,6 +498,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     setCompletedExercises(updated);
     setCurrentSets([]);
     setSelectedExerciseName('');
+    setSelectedHandle('');
     setStep('muscle');
   };
 
@@ -432,9 +539,11 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
         bodyWeight: currentUser.weight || '',
         supplements: [],
         notes: '',
-        exercises: finalExercises.map(({ id, name, isCircuit, sets, notes }) => ({
+        exercises: finalExercises.map(({ id, name, handle, isCardio, isCircuit, sets, notes }) => ({
           id,
           name,
+          ...(handle ? { handle } : {}),
+          ...(isCardio ? { isCardio: true } : {}),
           isCircuit,
           sets,
           notes,
@@ -450,19 +559,6 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     } catch (err) {
       console.error('Error saving quick workout:', err);
       setIsSaving(false);
-    }
-  };
-
-  const handleBack = () => {
-    if (step === 'sets') {
-      if (currentSets.length > 0) {
-        const updated = commitCurrentExerciseIfAny(completedExercises, false);
-        setCompletedExercises(updated);
-        setCurrentSets([]);
-      }
-      setStep('exercise');
-    } else if (step === 'exercise') {
-      setStep('muscle');
     }
   };
 
@@ -483,7 +579,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     const dy = clientY - cy;
     const radius = rect.width / 2;
     const normR = Math.hypot(dx, dy) / radius;
-    if (normR < 0.34 || normR > 1.2) return null;
+    if (normR < 0.34 || normR > 1.05) return null;
 
     const rawAngle = (Math.atan2(dy, dx) * 180) / Math.PI;
     const rel = (((rawAngle - startOffset) % 360) + 360) % 360;
@@ -491,7 +587,7 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     return items[idx] || null;
   };
 
-  const renderWheel = <T extends { id: string; label?: string; labelRu?: string; labelEn?: string; icon: WheelGroupConfig['icon'] }>(
+  const renderWheel = <T extends { id: string; name?: string; nameRu?: string; label?: string; labelRu?: string; labelEn?: string; icon?: WheelGroupConfig['icon']; imageUrl?: string }>(
     items: T[],
     onSelect: (item: T) => void,
     hubTitle: string,
@@ -521,11 +617,24 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
 
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
       if ((e.target as HTMLElement).closest('.qm-wheel-hub')) return;
+      const stage = wheelStageRef.current;
+      if (stage) {
+        const rect = stage.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const normR = Math.hypot(e.clientX - cx, e.clientY - cy) / (rect.width / 2);
+        if (normR > 1.05) {
+          handleRequestClose();
+          return;
+        }
+      }
       isDraggingWheelRef.current = true;
       const hit = findWedgeAtPoint(e.clientX, e.clientY, items, startOffset, stepDeg);
-      lastHapticWedgeRef.current = hit ? hit.id : null;
-      setHoveredWedgeId(hit ? hit.id : null);
-      if (hit) triggerHaptic(18, true);
+      const hitId = hit ? hit.id : null;
+      lastHapticWedgeRef.current = hitId;
+      lastHoveredIdRef.current = hitId;
+      setHoveredWedgeId(hitId);
+      if (hit) triggerHaptic(18, true, false);
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
@@ -539,10 +648,12 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
       if (isDraggingWheelRef.current) {
         if (nextId !== lastHapticWedgeRef.current) {
           lastHapticWedgeRef.current = nextId;
-          if (nextId) triggerHaptic(18);
+          if (nextId) triggerHaptic(18, false, false);
         }
+        lastHoveredIdRef.current = nextId;
         setHoveredWedgeId(nextId);
       } else if (e.pointerType === 'mouse') {
+        lastHoveredIdRef.current = nextId;
         setHoveredWedgeId(nextId);
       }
     };
@@ -558,8 +669,10 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
         // Ignore
       }
       const hit = findWedgeAtPoint(e.clientX, e.clientY, items, startOffset, stepDeg);
-      const chosen = hit || items.find((item) => item.id === hoveredWedgeId) || null;
+      const fallbackId = lastHoveredIdRef.current || hoveredWedgeId;
+      const chosen = hit || items.find((item) => item.id === fallbackId) || null;
       lastHapticWedgeRef.current = null;
+      lastHoveredIdRef.current = null;
       setHoveredWedgeId(null);
       if (chosen) {
         onSelect(chosen);
@@ -569,7 +682,37 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
     const handlePointerCancel = () => {
       isDraggingWheelRef.current = false;
       lastHapticWedgeRef.current = null;
+      lastHoveredIdRef.current = null;
       setHoveredWedgeId(null);
+    };
+
+    const getWedgeBounds = (
+      cx: number,
+      cy: number,
+      rIn: number,
+      rOut: number,
+      sAngle: number,
+      eAngle: number
+    ) => {
+      const pts: { x: number; y: number }[] = [];
+      const steps = 6;
+      for (let k = 0; k <= steps; k++) {
+        const ang = sAngle + ((eAngle - sAngle) * k) / steps;
+        pts.push(polarToCartesian(cx, cy, rIn, ang));
+        pts.push(polarToCartesian(cx, cy, rOut, ang));
+      }
+      const xs = pts.map((p) => p.x);
+      const ys = pts.map((p) => p.y);
+      const minX = Math.min(...xs) - 2;
+      const maxX = Math.max(...xs) + 2;
+      const minY = Math.min(...ys) - 2;
+      const maxY = Math.max(...ys) + 2;
+      return {
+        x: minX,
+        y: minY,
+        width: Math.max(10, maxX - minX),
+        height: Math.max(10, maxY - minY),
+      };
     };
 
     return (
@@ -595,6 +738,17 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
                 <stop offset="0%" stopColor="var(--color-primary)" />
                 <stop offset="100%" stopColor="var(--color-primary-hover)" />
               </linearGradient>
+              {items.map((item, idx) => {
+                const gapDeg = count === 1 ? 0 : 6;
+                const sAngle = startOffset + idx * stepDeg + gapDeg / 2;
+                const eAngle = startOffset + (idx + 1) * stepDeg - gapDeg / 2;
+                const clipPathD = describeRoundedWedge(160, 160, 64, 154, sAngle, eAngle, count === 1 ? 0 : 10);
+                return (
+                  <clipPath key={`clip-${item.id}`} id={`qm-wedge-clip-${item.id}-${idx}`}>
+                    <path d={clipPathD} />
+                  </clipPath>
+                );
+              })}
             </defs>
 
             <circle cx="160" cy="160" r="158" className="qm-orbit-ring" />
@@ -605,10 +759,48 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
               const eAngle = startOffset + (idx + 1) * stepDeg - gapDeg / 2;
               const isSelected = activeWedgeId === item.id;
               const isHovered = hoveredWedgeId === item.id;
+              const wedgePath = describeRoundedWedge(160, 160, 64, 154, sAngle, eAngle, count === 1 ? 0 : 10);
+
+              if (item.imageUrl) {
+                const safeImg = normalizeExerciseAssetUrl(item.imageUrl) || item.imageUrl;
+                const bounds = getWedgeBounds(160, 160, 64, 154, sAngle, eAngle);
+                const center = polarToCartesian(160, 160, 110, (sAngle + eAngle) / 2);
+                const scaleOrigin = `${center.x}px ${center.y}px`;
+                return (
+                  <g
+                    key={item.id}
+                    className={`qm-wedge-photo-group ${isHovered ? 'hovered' : ''} ${isSelected ? 'active' : ''}`}
+                    style={{ transformOrigin: scaleOrigin }}
+                  >
+                    <g clipPath={`url(#qm-wedge-clip-${item.id}-${idx})`}>
+                      <path d={wedgePath} fill="#ffffff" />
+                      <image
+                        href={safeImg}
+                        x={bounds.x}
+                        y={bounds.y}
+                        width={bounds.width}
+                        height={bounds.height}
+                        preserveAspectRatio="xMidYMid meet"
+                        opacity={isSelected || isHovered ? 1 : 0.92}
+                      />
+                      <path
+                        d={wedgePath}
+                        fill={isSelected || isHovered ? 'var(--color-primary)' : 'rgba(15, 23, 42, 0.14)'}
+                        opacity={isSelected ? 0.34 : isHovered ? 0.22 : 1}
+                      />
+                    </g>
+                    <path
+                      d={wedgePath}
+                      className={`qm-wedge-photo-stroke ${isHovered ? 'hovered' : ''} ${isSelected ? 'active' : ''}`}
+                    />
+                  </g>
+                );
+              }
+
               return (
                 <path
                   key={item.id}
-                  d={describeRoundedWedge(160, 160, 64, 154, sAngle, eAngle, count === 1 ? 0 : 10)}
+                  d={wedgePath}
                   className={`qm-wedge ${isHovered ? 'hovered' : ''} ${isSelected ? 'active' : ''}`}
                 />
               );
@@ -620,21 +812,28 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
               const midAngle = startOffset + idx * stepDeg + stepDeg / 2;
               const isSelected = activeWedgeId === item.id;
               const isHovered = hoveredWedgeId === item.id;
-              const labelRadius = isSelected ? 117 : isHovered ? 114 : 109;
+              const hasPhoto = Boolean(item.imageUrl);
+              const labelRadius = hasPhoto
+                ? (isSelected ? 124 : isHovered ? 122 : 120)
+                : (isSelected ? 117 : isHovered ? 114 : 109);
               const pos = polarToCartesian(160, 160, labelRadius, midAngle);
-              const scale = isSelected ? 1.12 : isHovered ? 1.07 : 1;
+              const scale = isSelected ? 1.08 : isHovered ? 1.05 : 1;
               return (
                 <div
                   key={item.id}
-                  className={`qm-wedge-label ${isHovered ? 'hovered' : ''} ${isSelected ? 'active' : ''}`}
+                  className={`qm-wedge-label ${isHovered ? 'hovered' : ''} ${isSelected ? 'active' : ''} ${hasPhoto ? 'has-bg-photo' : ''}`}
                   style={{
                     left: `${(pos.x / 320) * 100}%`,
                     top: `${(pos.y / 320) * 100}%`,
                     transform: `translate(-50%, -50%) scale(${scale})`,
                   }}
                 >
-                  <span className="qm-wedge-icon-badge">{renderWheelIcon(item.icon, 15)}</span>
-                  <span className="qm-wedge-text">{getLabel(item)}</span>
+                  {!hasPhoto && (
+                    <span className="qm-wedge-icon-badge">
+                      {renderWheelIcon(item.icon, 15)}
+                    </span>
+                  )}
+                  <span className={`qm-wedge-text ${hasPhoto ? 'pill' : ''}`}>{getLabel(item)}</span>
                 </div>
               );
             })}
@@ -645,92 +844,97 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
           className={`qm-wheel-hub ${onHubClick ? 'clickable' : ''} ${hoveredItem ? 'previewing' : ''}`}
           onClick={() => {
             if (onHubClick) {
-              triggerHaptic(18, true);
+              triggerHaptic(18, true, true);
               onHubClick();
             }
           }}
         >
           <span className="qm-hub-icon">
-            {hoveredItem ? renderWheelIcon(hoveredItem.icon, 18) : hubIcon}
+            {hoveredItem ? (
+              <WheelThumb src={hoveredItem.imageUrl} fallbackIcon={hoveredItem.icon} alt={getLabel(hoveredItem)} size={32} />
+            ) : (
+              hubIcon
+            )}
           </span>
           <span className="qm-hub-title">
             {hoveredItem ? getLabel(hoveredItem) : hubTitle}
           </span>
-          <span className="qm-hub-sub">
-            {hoveredItem ? t('release_to_pick', 'Отпустите') : hubSub}
-          </span>
+          {!hoveredItem && hubSub && <span className="qm-hub-sub">{hubSub}</span>}
         </div>
       </div>
     );
   };
 
   return (
-    <div className="quick-modal-overlay" onClick={handleRequestClose}>
-      {/* Hidden iOS Taptic Engine switch fallback */}
+    <>
+      {/* Hidden iOS Taptic Engine switch fallback placed OUTSIDE overlay so clicks never dismiss modal */}
       <label
         ref={iosHapticLabelRef}
         aria-hidden="true"
+        onClick={(e) => e.stopPropagation()}
         style={{
           position: 'fixed',
-          left: '-9999px',
-          top: '-9999px',
-          opacity: 0,
+          left: '0px',
+          top: '0px',
+          width: '1px',
+          height: '1px',
+          overflow: 'hidden',
+          opacity: 0.001,
           pointerEvents: 'none',
+          zIndex: -1,
         }}
       >
         <input
           type="checkbox"
           tabIndex={-1}
+          readOnly
           ref={(el) => {
             if (el) el.setAttribute('switch', '');
           }}
         />
       </label>
-      <div className="quick-modal-shell" onClick={(e) => e.stopPropagation()}>
-        <div className="qm-topbar">
-          <div className="qm-topbar-left">
-            {step !== 'muscle' && (
-              <button className="qm-icon-btn" onClick={handleBack} aria-label="Back">
-                <ArrowLeft size={18} />
-              </button>
-            )}
-          </div>
-
-          <div className="qm-topbar-center">
-            {totalSavedSets > 0 && (
-              <span className="qm-step-pill">
-                {completedExercises.length + (currentSets.length > 0 ? 1 : 0)}{' '}
-                {t('excs_short', isRu ? 'упр.' : 'ex')} · {totalSavedSets}{' '}
-                {t('sets_short', isRu ? 'подх.' : 'sets')}
-              </span>
-            )}
-          </div>
-
-          <button className="qm-icon-btn" onClick={handleRequestClose} aria-label="Close">
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className={`qm-body ${step === 'sets' ? 'sets-mode' : ''}`}>
+      <div
+        className="quick-modal-overlay"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) handleRequestClose();
+        }}
+      >
+        <div
+          className="quick-modal-shell"
+          onClick={(e) => {
+            const target = e.target as HTMLElement;
+            if (
+              target === e.currentTarget ||
+              target.classList.contains('qm-body') ||
+              target.classList.contains('qm-wheel-header-slot') ||
+              target.classList.contains('qm-wheel-footer-slot')
+            ) {
+              handleRequestClose();
+            }
+          }}
+        >
+        <div className={`qm-body ${step === 'sets' ? 'sets-mode' : 'wheel-mode'}`}>
           {step === 'muscle' && (
             <>
-              <div className="qm-title">{t('pick_muscle_group', 'Группа мышц')}</div>
-              <div className="qm-subtitle">
-                {t('tap_wheel_sector', 'Нажмите или проведите по кругу')}
+              <div className="qm-wheel-header-slot">
+                <div className="qm-title">{t('pick_muscle_group', 'Muscle Group')}</div>
+                <div className="qm-subtitle">
+                  {t('tap_wheel_sector', 'Tap or drag around the wheel')}
+                </div>
               </div>
 
               {renderWheel(
                 muscleGroups,
                 (item) => handleSelectMuscle(item),
-                t('muscle_hub', 'Мышцы'),
+                t('muscle_hub', 'Muscles'),
                 completedExercises.length > 0
-                  ? `${completedExercises.length} ${isRu ? 'упр. готово' : 'ex done'}`
-                  : t('step_1_of_3', 'Шаг 1 / 3'),
+                  ? `${completedExercises.length} ${isRu ? 'упр.' : 'ex'} · ${totalSavedSets} ${isRu ? 'подх.' : 'sets'}`
+                  : t('step_1_of_3', 'Step 1 / 3'),
                 <Dumbbell size={18} />
               )}
 
-              {completedExercises.length > 0 && (
-                <div className="qm-actions">
+              <div className="qm-wheel-footer-slot">
+                {completedExercises.length > 0 && (
                   <button
                     className="qm-btn-finish"
                     onClick={handleFinishWorkout}
@@ -738,52 +942,92 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
                   >
                     <Check size={18} />
                     {isSaving
-                      ? t('saving', 'Сохранение...')
-                      : `${t('finish_workout', 'Завершить')} (${totalSavedSets} ${isRu ? 'подх.' : 'sets'})`}
+                      ? t('saving', 'Saving...')
+                      : `${t('finish_workout', 'Finish Workout')} (${totalSavedSets} ${isRu ? 'подх.' : 'sets'})`}
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </>
           )}
 
           {step === 'exercise' && selectedGroup && (
             <>
-              <div className="qm-title">{getLabel(selectedGroup)}</div>
-              <div className="qm-subtitle">
-                {t('pick_exercise', 'Выберите упражнение')}
+              <div className="qm-wheel-header-slot">
+                <div className="qm-title">{getLabel(selectedGroup)}</div>
+                <div className="qm-subtitle">
+                  {t('pick_exercise', 'Pick an exercise')}
+                </div>
               </div>
 
               {renderWheel(
                 selectedGroup.exercises,
                 handleSelectExerciseWedge,
                 getLabel(selectedGroup),
-                `← ${t('back_to_muscles', 'назад')}`,
-                renderWheelIcon(selectedGroup.icon, 18),
+                `← ${t('back_to_muscles', 'Back')}`,
+                <WheelThumb
+                  src={selectedGroup.imageUrl}
+                  fallbackIcon={selectedGroup.icon}
+                  alt={getLabel(selectedGroup)}
+                  size={28}
+                />,
                 () => setStep('muscle')
               )}
 
-              <div className="qm-custom-row">
-                {!showCustomInput ? (
-                  <button
-                    className="qm-custom-trigger"
-                    onClick={() => setShowCustomInput(true)}
-                  >
-                    + {t('custom_exercise', 'Своё упражнение')}
-                  </button>
-                ) : (
-                  <form className="qm-custom-form" onSubmit={handleCustomSubmit}>
-                    <input
-                      type="text"
-                      autoFocus
-                      value={customExercise}
-                      onChange={(e) => setCustomExercise(e.target.value)}
-                      placeholder={t('exercise_name', 'Название упражнения...')}
-                    />
-                    <button type="submit" className="btn-primary">
-                      OK
+              <div className="qm-wheel-footer-slot">
+                <div className="qm-custom-row">
+                  {!showCustomInput ? (
+                    <button
+                      className="qm-custom-trigger"
+                      onClick={() => setShowCustomInput(true)}
+                    >
+                      + {t('custom_exercise', 'Custom Exercise')}
                     </button>
-                  </form>
-                )}
+                  ) : (
+                    <form className="qm-custom-form" onSubmit={handleCustomSubmit}>
+                      <input
+                        type="text"
+                        autoFocus
+                        value={customExercise}
+                        onChange={(e) => setCustomExercise(e.target.value)}
+                        placeholder={t('exercise_name', 'Exercise name...')}
+                      />
+                      <button type="submit" className="btn-primary">
+                        OK
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === 'handle' && (
+            <>
+              <div className="qm-wheel-header-slot">
+                <div className="qm-title">{t('pick_handle_title', 'Select Grip')}</div>
+                <div className="qm-subtitle">{selectedExerciseName}</div>
+              </div>
+
+              {renderWheel(
+                userHandles.slice(0, 7).map((h) => ({
+                  ...h,
+                  icon: 'repeat' as const,
+                })),
+                handleSelectHandleWedge,
+                t('pick_handle_title', 'Select Grip'),
+                `← ${t('back_to_muscles', 'Back')}`,
+                <GripHorizontal size={22} />,
+                () => setStep('exercise')
+              )}
+
+              <div className="qm-wheel-footer-slot">
+                <button
+                  type="button"
+                  className="qm-custom-trigger"
+                  onClick={() => enterExerciseSets(selectedExerciseName, '')}
+                >
+                  {t('skip_handle', 'Skip Grip')} →
+                </button>
               </div>
             </>
           )}
@@ -794,13 +1038,14 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
                 <div>
                   <div className="qm-exercise-banner-group">
                     {selectedGroup ? getLabel(selectedGroup) : ''}
+                    {selectedHandle ? ` · ${selectedHandle}` : ''}
                   </div>
                   <div className="qm-exercise-banner-title">{selectedExerciseName}</div>
                 </div>
                 <button
                   className="qm-icon-btn"
                   onClick={() => setStep('exercise')}
-                  title={t('change_exercise', 'Сменить упражнение')}
+                  title={t('change_exercise', 'Change Exercise')}
                 >
                   <RotateCcw size={16} />
                 </button>
@@ -815,10 +1060,25 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
                       style={{ marginLeft: `${Math.min(idx, 5) * 8}px` }}
                     >
                       <span className="qm-set-chip-num">#{idx + 1}</span>
-                      <span>
-                        {s.weight}
-                        {weightUnit} × {s.reps}
-                        {s.tags?.includes('warmup') ? ' [R]' : ''}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        {isCardioMode ? (
+                          <>
+                            <Clock size={12} />
+                            {formatCardioDisplay(s.reps, isRu)}
+                          </>
+                        ) : (
+                          <>
+                            {s.weight}
+                            {weightUnit} × {s.reps}
+                            {s.tags?.includes('warmup') ? ' [R]' : ''}
+                            {s.tags?.includes('rir_2_3') ? ' [@]' : ''}
+                            {s.tags?.includes('till_failure') ? ' [&]' : ''}
+                            {s.tags?.includes('failure') ? ' [&&]' : ''}
+                            {s.tags?.includes('cheating') ? ' [ch]' : ''}
+                            {s.tags?.includes('weight_up') ? ' ⬆️' : ''}
+                          </>
+                        )}
+                        {s.tags?.includes('approx') ? ' [?]' : ''}
                       </span>
                       {s.comment && (
                         <span className="qm-set-chip-comment">{s.comment}</span>
@@ -836,72 +1096,137 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
               )}
 
               <div className="qm-tags-strip">
-                {[
-                  { id: 'warmup' as RirTag, label: isRu ? 'R Разминка' : 'R Warmup' },
-                  { id: 'rir_2_3' as RirTag, label: isRu ? '@ Рабочий' : '@ Working' },
-                  { id: 'till_failure' as RirTag, label: isRu ? '& До отказа' : '& Failure' },
-                ].map((tag) => (
+                {isCardioMode ? (
                   <button
-                    key={tag.id}
                     type="button"
-                    className={`qm-mini-tag ${tag.id} ${quickTag === tag.id ? 'active' : ''}`}
-                    onClick={() => setQuickTag(quickTag === tag.id ? null : tag.id)}
+                    className={`qm-mini-tag approx ${quickTag === 'approx' ? 'active' : ''}`}
+                    onClick={() => setQuickTag(quickTag === 'approx' ? null : 'approx')}
                   >
-                    {tag.label}
+                    {isRu ? '? Примерно' : '? Approx'}
                   </button>
-                ))}
+                ) : (
+                  <>
+                    {[
+                      { id: 'warmup' as RirTag, label: isRu ? 'R Разминка' : 'R Warmup', title: isRu ? 'Разминочный (R)' : 'Warmup (R)' },
+                      { id: 'approx' as RirTag, label: isRu ? '? Примерно' : '? Approx', title: isRu ? 'Примерно (?)' : 'Approximate (?)' },
+                      { id: 'rir_2_3' as RirTag, label: isRu ? '@ РИР 1-2' : '@ RIR 1-2', title: isRu ? 'Запас 1–2 повторения (@)' : '1–2 reps in reserve (@)' },
+                      { id: 'till_failure' as RirTag, label: isRu ? '& РИР 0' : '& RIR 0', title: isRu ? 'Тяжело, в упор (&)' : 'Last full rep, RIR 0 (&)' },
+                      { id: 'failure' as RirTag, label: isRu ? '&& РИР -1' : '&& RIR -1', title: isRu ? 'В отказ / из последних сил / неполная амплитуда (&&)' : 'To failure / forced / partial reps (&&)' },
+                    ].map((tag) => (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        title={tag.title}
+                        className={`qm-mini-tag ${tag.id} ${quickTag === tag.id ? 'active' : ''}`}
+                        onClick={() => setQuickTag(quickTag === tag.id ? null : tag.id)}
+                      >
+                        {tag.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className={`qm-mini-tag cheating ${quickCheating ? 'active' : ''}`}
+                      onClick={() => setQuickCheating((v) => !v)}
+                      title={isRu ? 'С читингом (ch)' : 'With cheating (ch)'}
+                    >
+                      {isRu ? 'ch Читинг' : 'ch Cheat'}
+                    </button>
+                    <button
+                      type="button"
+                      className={`qm-mini-tag weight_up ${quickWeightUp ? 'active' : ''}`}
+                      onClick={() => setQuickWeightUp((v) => !v)}
+                      title={isRu ? 'Поднять вес на следующей тренировке' : 'Increase weight next session'}
+                    >
+                      {isRu ? '⬆️ +вес' : '⬆️ Up'}
+                    </button>
+                  </>
+                )}
               </div>
 
               <div className="qm-pickers-card">
-                <div className="qm-pickers-headers">
-                  <div>
-                    {t('weight_label', 'Вес')} ({weightUnit})
-                    <button
-                      type="button"
-                      className={`qm-half-btn ${hasHalfKg ? 'active' : ''}`}
-                      onClick={() => setHasHalfKg(!hasHalfKg)}
-                    >
-                      .5
-                    </button>
-                  </div>
-                  <div>{t('reps_label', 'Повторы')}</div>
-                </div>
+                {isCardioMode ? (
+                  <>
+                    <div className="qm-pickers-headers">
+                      <div>{t('minutes_short', isRu ? 'Минуты' : 'Minutes')}</div>
+                      <div>{t('seconds_short', isRu ? 'Секунды' : 'Seconds')}</div>
+                    </div>
 
-                <div className="qm-pickers-row">
-                  <div className="qm-picker-highlight" />
-                  <div className="qm-picker-divider">×</div>
+                    <div className="qm-pickers-row">
+                      <div className="qm-picker-highlight" />
+                      <div className="qm-picker-divider">:</div>
 
-                  <DrumPicker
-                    values={weightValues}
-                    value={weightInt}
-                    onChange={setWeightInt}
-                    unit={hasHalfKg ? `.5 ${weightUnit}` : weightUnit}
-                    onTickHaptic={() => triggerHaptic(14)}
-                  />
+                      <DrumPicker
+                        values={cardioMinValues}
+                        value={cardioMin}
+                        onChange={setCardioMin}
+                        unit={isRu ? 'мин' : 'min'}
+                        onTickHaptic={() => triggerHaptic(14)}
+                      />
 
-                  <DrumPicker
-                    values={repValues}
-                    value={reps}
-                    onChange={setReps}
-                    onTickHaptic={() => triggerHaptic(14)}
-                  />
-                </div>
+                      <DrumPicker
+                        values={cardioSecValues}
+                        value={cardioSec}
+                        onChange={setCardioSec}
+                        unit={isRu ? 'сек' : 'sec'}
+                        onTickHaptic={() => triggerHaptic(14)}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="qm-pickers-headers">
+                      <div>
+                        {t('weight_label', isRu ? 'Вес' : 'Weight')} ({weightUnit})
+                        <button
+                          type="button"
+                          className={`qm-half-btn ${hasHalfKg ? 'active' : ''}`}
+                          onClick={() => setHasHalfKg(!hasHalfKg)}
+                        >
+                          .5
+                        </button>
+                      </div>
+                      <div>{t('reps_label', isRu ? 'Повторы' : 'Reps')}</div>
+                    </div>
+
+                    <div className="qm-pickers-row">
+                      <div className="qm-picker-highlight" />
+                      <div className="qm-picker-divider">×</div>
+
+                      <DrumPicker
+                        values={weightValues}
+                        value={weightInt}
+                        onChange={setWeightInt}
+                        unit={hasHalfKg ? `.5 ${weightUnit}` : weightUnit}
+                        onTickHaptic={() => triggerHaptic(14)}
+                      />
+
+                      <DrumPicker
+                        values={repValues}
+                        value={reps}
+                        onChange={setReps}
+                        onTickHaptic={() => triggerHaptic(14)}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
 
               <input
                 type="text"
                 className="qm-comment-input"
-                placeholder={t('set_comment_placeholder', 'Комментарий к подходу...')}
+                placeholder={t('set_comment_placeholder', 'Set comment...')}
                 value={quickComment}
                 onChange={(e) => setQuickComment(e.target.value)}
               />
 
               <div className="qm-actions">
                 <button className="qm-btn-set" onClick={handleLogSet}>
-                  <Plus size={20} />
-                  {currentSets.length === 0
-                    ? `${t('log_set_num', 'Подход')} #1`
-                    : `${t('next_set_num', 'Следующий подход')} (#${currentSets.length + 1})`}
+                  {isCardioMode ? <Clock size={20} /> : <Plus size={20} />}
+                  {isCardioMode
+                    ? t('log_cardio_entry', isRu ? 'Записать время' : 'Log Time')
+                    : currentSets.length === 0
+                    ? `${t('log_set_num', isRu ? 'Подход' : 'Set')} #1`
+                    : `${t('next_set_num', isRu ? 'Следующий подход' : 'Next Set')} (#${currentSets.length + 1})`}
                 </button>
 
                 <div className="qm-btn-row">
@@ -928,5 +1253,6 @@ export const QuickWorkoutModal: React.FC<QuickWorkoutModalProps> = ({ onClose, o
         </div>
       </div>
     </div>
+    </>
   );
 };

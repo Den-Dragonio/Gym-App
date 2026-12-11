@@ -399,6 +399,7 @@
 .tag-till-failure.active { background-color: #eab308; }
 .tag-failure.active { background-color: #ef4444; }
 .tag-cheating.active { background-color: #a855f7; }
+.tag-weight-up.active { background-color: #10b981; }
 
 .del-set {
   background: transparent;
@@ -579,6 +580,46 @@
   background-color: rgba(6, 182, 212, 0.1);
 }
 
+.bonus-btn {
+  color: var(--color-text-tertiary);
+  padding: 0.25rem;
+  border-radius: var(--radius-sm);
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+.bonus-btn.active {
+  color: #f59e0b;
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+.exercise-card.exercise-bonus {
+  border: 1.5px dashed #f59e0b;
+  border-left: 4px solid #f59e0b;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, transparent 100%);
+  border-radius: var(--radius-md);
+  padding-right: 0.5rem;
+}
+
+.bonus-pill-mini {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  padding: 2px 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .bonus-pill-mini {
+  color: #fbbf24;
+}
+
+.form-ex-thumb {
+  border: 1px solid var(--color-border);
+}
+
 /* Minimal base for inputs */
 .minimal {
   border: 1px solid transparent;
@@ -607,7 +648,8 @@ input[type=number] {
 
 .summary-body {
   overflow-y: auto;
-  padding: 1.15rem 1.25rem;
+  overflow-x: hidden;
+  padding: 1.15rem 1.35rem;
   gap: 1rem;
 }
 
@@ -623,11 +665,13 @@ input[type=number] {
 }
 
 .summary-ex-card {
-  padding: 1rem 1.1rem;
+  box-sizing: border-box;
+  padding: 1rem 1.15rem;
   border-radius: 16px;
   background: var(--color-bg-input);
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-border);
   width: 100%;
+  min-width: 0;
 }
 
 @media (max-width: 640px) {

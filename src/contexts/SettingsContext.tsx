@@ -48,7 +48,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   });
 
   const [language, setLanguage] = useState<Language>(() => {
-    return (localStorage.getItem('language') as Language) || 'ru';
+    return (localStorage.getItem('language') as Language) || 'en';
   });
 
   const [dateFormat, setDateFormat] = useState<DateFormat>(() => {

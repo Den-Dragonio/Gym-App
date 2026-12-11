@@ -11,6 +11,7 @@
   justify-content: center;
   padding: env(safe-area-inset-top, 14px) 14px env(safe-area-inset-bottom, 18px);
   overflow: hidden;
+  overscroll-behavior: contain;
   animation: qmFadeIn 0.2s ease-out;
 }
 
@@ -30,6 +31,33 @@
   flex-direction: column;
   overflow: visible;
   animation: qmPopIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 768px) {
+  .quick-modal-shell {
+    max-width: 560px;
+  }
+
+  .qm-wheel-stage {
+    width: min(72vh, 470px) !important;
+    height: min(72vh, 470px) !important;
+  }
+
+  .qm-wedge-label {
+    width: 96px !important;
+  }
+
+  .qm-wedge-text {
+    font-size: 0.78rem !important;
+  }
+
+  .qm-hub-title {
+    font-size: 0.96rem !important;
+  }
+
+  .qm-hub-sub {
+    font-size: 0.74rem !important;
+  }
 }
 
 @keyframes qmPopIn {
@@ -106,6 +134,30 @@
   gap: 12px;
   overflow: hidden;
   flex: 1;
+}
+
+.qm-body.wheel-mode {
+  justify-content: center;
+  min-height: min(88dvh, 620px);
+}
+
+.qm-wheel-header-slot {
+  height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.qm-wheel-footer-slot {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 100%;
 }
 
 .qm-body.sets-mode {
@@ -209,6 +261,38 @@
   filter: drop-shadow(0 0 20px var(--color-primary-glow));
 }
 
+.qm-wedge-photo-group {
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+}
+
+.qm-wedge-photo-group.hovered {
+  transform: scale(1.045);
+  filter: drop-shadow(0 0 14px var(--color-primary-glow));
+}
+
+.qm-wedge-photo-group.active {
+  transform: scale(1.075);
+  filter: drop-shadow(0 0 20px var(--color-primary-glow));
+}
+
+.qm-wedge-photo-stroke {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 1.4;
+  transition: stroke 0.16s ease, stroke-width 0.16s ease;
+}
+
+.qm-wedge-photo-stroke.hovered {
+  stroke: var(--color-primary);
+  stroke-width: 2.2;
+}
+
+.qm-wedge-photo-stroke.active {
+  stroke: #ffffff;
+  stroke-width: 2.6;
+}
+
 .qm-wedge-labels {
   position: absolute;
   inset: 0;
@@ -235,16 +319,18 @@
 }
 
 .qm-wedge-icon-badge {
-  width: 28px;
-  height: 28px;
-  border-radius: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
   color: var(--color-primary);
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
 .qm-wedge-label.hovered .qm-wedge-icon-badge,
@@ -265,6 +351,22 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+
+.qm-wedge-text.pill {
+  background: rgba(15, 23, 42, 0.84);
+  color: #ffffff;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  text-shadow: none;
+}
+
+.qm-wedge-label.hovered .qm-wedge-text.pill,
+.qm-wedge-label.active .qm-wedge-text.pill {
+  background: var(--color-primary);
+  border-color: rgba(255, 255, 255, 0.65);
 }
 
 .qm-wheel-hub {
@@ -476,6 +578,7 @@
 
 .qm-tags-strip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -483,7 +586,7 @@
 }
 
 .qm-mini-tag {
-  padding: 5px 11px;
+  padding: 5px 10px;
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
@@ -494,8 +597,12 @@
 }
 
 .qm-mini-tag.active.warmup { background: #3b82f6; color: #fff; border-color: #3b82f6; }
+.qm-mini-tag.active.approx { background: #64748b; color: #fff; border-color: #64748b; }
 .qm-mini-tag.active.rir_2_3 { background: #22c55e; color: #fff; border-color: #22c55e; }
 .qm-mini-tag.active.till_failure { background: #eab308; color: #111; border-color: #eab308; }
+.qm-mini-tag.active.failure { background: #dc2626; color: #fff; border-color: #dc2626; }
+.qm-mini-tag.active.cheating { background: #9333ea; color: #fff; border-color: #9333ea; }
+.qm-mini-tag.active.weight_up { background: #10b981; color: #fff; border-color: #10b981; }
 
 .qm-pickers-card {
   position: relative;
@@ -585,6 +692,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   scroll-snap-type: y mandatory;
+  touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   -ms-overflow-style: none;
