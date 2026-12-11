@@ -101,17 +101,25 @@ export const deleteAllUserData = async (uid: string) => {
     const friendshipsSnap = await getDocs(friendshipsQ);
     friendshipsSnap.forEach(d => batch.delete(d.ref));
 
-    // 3. Blocks (as blocker)
+    // 3. Blocks (only where current user is the blocker)
     const blocks1Q = query(collection(db, 'blocks'), where('blockerId', '==', uid));
     const blocks1Snap = await getDocs(blocks1Q);
     blocks1Snap.forEach(d => batch.delete(d.ref));
 
-    // 4. Blocks (as blocked)
-    const blocks2Q = query(collection(db, 'blocks'), where('blockedId', '==', uid));
-    const blocks2Snap = await getDocs(blocks2Q);
-    blocks2Snap.forEach(d => batch.delete(d.ref));
+    // 4. Friend requests & Companion Looksmax collections
+    const reqFromSnap = await getDocs(query(collection(db, 'friend_requests'), where('fromId', '==', uid)));
+    reqFromSnap.forEach(d => batch.delete(d.ref));
+    const reqToSnap = await getDocs(query(collection(db, 'friend_requests'), where('toId', '==', uid)));
+    reqToSnap.forEach(d => batch.delete(d.ref));
 
-    // 5. User document itself
+    for (const colName of ['looksmax_routines', 'looksmax_logs', 'looksmax_goals']) {
+      const snap = await getDocs(query(collection(db, colName), where('userId', '==', uid)));
+      snap.forEach(d => batch.delete(d.ref));
+    }
+    batch.delete(doc(db, 'users', uid, 'companionSync', 'fitness'));
+    batch.delete(doc(db, 'users', uid, 'companionSync', 'looksmax'));
+
+    // 6. User document itself
     batch.delete(doc(db, 'users', uid));
 
     await batch.commit();

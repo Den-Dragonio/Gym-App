@@ -1,24 +1,589 @@
 rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Shared Firebase Project: gym-app-9e72b)
+// ===============================================================
+//
+// Powers both GymTracker and the companion Looksmax app sharing
+// the same Firebase Authentication user accounts (`uid`).
+//
+// 1. Collection: users/{userId}
+//    Document ID: Firebase Auth UID
+//    Fields:
+//      - username: string (required, 3..40 chars, lowercase handle)
+//      - email: string (optional, 0..120 chars, '' or valid email)
+//      - showEmail: bool (optional)
+//      - bio: string (optional, 0..2000 chars)
+//      - avatarUrl: string (optional, 0..800000 chars, '' / http(s) / data:image)
+//      - avatarPosition: number (optional, 0..100)
+//      - firstName: string (optional, 0..80 chars)
+//      - lastName: string (optional, 0..80 chars)
+//      - title: string (optional, 0..80 chars)
+//      - weight: string (optional, 0..20 chars)
+//      - height: string (optional, 0..20 chars)
+//      - startYear: string (optional, 0..20 chars)
+//      - gender: string (optional, 0..30 chars)
+//      - benchPress: string (optional, 0..20 chars)
+//      - squat: string (optional, 0..20 chars)
+//      - deadlift: string (optional, 0..20 chars)
+//      - gyms: list (optional, <= 50 items)
+//      - daysPlan: list (optional, <= 7 items)
+//      - supplements: list (optional, <= 100 items)
+//      - workoutNames: list (optional, <= 100 items)
+//      - exerciseNames: list (optional, <= 500 items)
+//      - trainingSystem: string (optional, 0..100 chars)
+//      - wheelGroups: list (optional, <= 50 items)
+//      - exerciseCatalog: list (optional, <= 500 items)
+//      - handles: list (optional, <= 100 items)
+//      - enableHandleStep: bool (optional)
+//      - theme: string (optional, in ['light', 'dark', 'system'])
+//      - accent: string (optional, in ['blue', 'green', 'purple', 'orange', 'pink', 'cyan', 'red'])
+//      - measurementSystem: string (optional, in ['metric', 'imperial'])
+//      - language: string (optional, in ['en', 'ru', 'uk', 'fr', 'nl', 'de'])
+//      - dateFormat: string (optional, valid date format string)
+//      - createdAt: string (optional, immutable once set, <= 64 chars)
+//      - updatedAt: string (optional, <= 64 chars)
+//
+// 2. Subcollection: users/{userId}/companionSync/{docId}
+//    Document ID: 'fitness' | 'looksmax'
+//    - fitness fields:
+//      - schemaVersion: number (required, == 1)
+//      - userId: string (required, == userId)
+//      - workedOutToday: bool (required)
+//      - lastWorkoutDate: string | null (required, <= 64 chars if string)
+//      - lastWorkoutType: string (required, <= 120 chars)
+//      - lastWorkoutDurationMin: number (required, 0..1440)
+//      - workoutsLast7Days: number (required, 0..1000)
+//      - workoutsLast30Days: number (required, 0..5000)
+//      - totalWorkouts: number (required, 0..100000)
+//      - bodyWeight: string (required, <= 20 chars)
+//      - recentFocus: list (required, <= 20 items)
+//      - updatedAt: string (required, <= 64 chars)
+//    - looksmax fields:
+//      - userId: string (required, == userId)
+//      - schemaVersion: number (optional, 1..100)
+//      - routineCompletedToday: bool (optional)
+//      - completionRatePercent: number (optional, 0..100)
+//      - currentStreakDays: number (optional, 0..100000)
+//      - activeFocusTags: list (optional, <= 20 items)
+//      - updatedAt: string (optional, <= 64 chars)
+//
+// 3. Collection: workouts/{workoutId}
+//    Document ID: auto-generated
+//    Fields:
+//      - userId: string (required, immutable, == owner uid)
+//      - date: string (required, 1..64 chars)
+//      - startTime: string (optional, 0..16 chars)
+//      - endTime: string (optional, 0..16 chars)
+//      - type: string (optional, 0..120 chars)
+//      - duration: string (optional, 0..20 chars)
+//      - bodyWeight: string (optional, 0..20 chars)
+//      - supplements: list (optional, <= 100 items)
+//      - notes: string (optional, 0..5000 chars)
+//      - exercises: list (optional, <= 100 items)
+//      - createdAt: string (optional, immutable once set, <= 64 chars)
+//      - updatedAt: string (optional, <= 64 chars)
+//
+// 4. Collection: friend_requests/{reqId}
+//    Document ID: sorted pair `${uid1}_${uid2}`
+//    Fields:
+//      - fromId: string (required, immutable, == sender uid)
+//      - toId: string (required, immutable, == recipient uid, != fromId)
+//      - status: string (required, in ['pending', 'accepted', 'rejected'])
+//      - timestamp: string (required, 1..64 chars)
+//
+// 5. Collection: friendships/{friendshipId}
+//    Document ID: sorted pair `${uid1}_${uid2}`
+//    Fields:
+//      - users: list (required, size == 2, contains uid1 and uid2)
+//      - uid1: string (required, 1..128 chars)
+//      - uid2: string (required, 1..128 chars, != uid1)
+//      - since: string (required, 1..64 chars)
+//
+// 6. Collection: blocks/{blockId}
+//    Document ID: `block_${blockerId}_${blockedId}`
+//    Fields:
+//      - blockerId: string (required, immutable, == request.auth.uid)
+//      - blockedId: string (required, immutable, != blockerId)
+//      - timestamp: string (required, 1..64 chars)
+//
+// 7. Collection: looksmax_routines/{routineId}
+//    Document ID: auto-generated or client ID
+//    Fields:
+//      - userId: string (required, immutable, == owner uid)
+//      - title: string (required, 1..120 chars)
+//      - category: string (required, 1..40 chars)
+//      - timeOfDay: string (optional, 1..30 chars)
+//      - reminderTime: string (optional, 0..16 chars)
+//      - enabled: bool (optional)
+//      - order: number (optional, 0..10000)
+//      - id: string (optional, 1..128 chars)
+//      - createdAt: string (optional, immutable once set, <= 64 chars)
+//      - updatedAt: string (optional, <= 64 chars)
+//
+// 8. Collection: looksmax_logs/{logId}
+//    Document ID: auto-generated or `${uid}_${date}`
+//    Fields:
+//      - userId: string (required, immutable, == owner uid)
+//      - date: string (required, 8..32 chars)
+//      - completedRoutineIds: list (optional, <= 200 items)
+//      - waterLiters: number (optional, 0..30)
+//      - sleepHours: number (optional, 0..24)
+//      - appealScore: number (optional, 0..10)
+//      - notes: string (optional, 0..2000 chars)
+//      - gymSyncedDone: bool (optional)
+//      - id: string (optional, 1..128 chars)
+//      - createdAt: string (optional, immutable once set, <= 64 chars)
+//      - updatedAt: string (optional, <= 64 chars)
+//
+// 9. Collection: looksmax_goals/{goalId}
+//    Document ID: auto-generated or client ID
+//    Fields:
+//      - userId: string (required, immutable, == owner uid)
+//      - title: string (required, 1..160 chars)
+//      - category: string (optional, 1..40 chars)
+//      - targetDate: string (optional, 0..64 chars)
+//      - status: string (optional, in ['active', 'paused', 'completed'])
+//      - notes: string (optional, 0..2000 chars)
+//      - id: string (optional, 1..128 chars)
+//      - createdAt: string (optional, immutable once set, <= 64 chars)
+//      - updatedAt: string (optional, <= 64 chars)
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isCreatedAtPreserved() {
+      return !('createdAt' in resource.data) ||
+             ('createdAt' in request.resource.data && request.resource.data.createdAt == resource.data.createdAt);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidAvatarUrl(url) {
+      return url is string &&
+             url.size() <= 800000 &&
+             (url == '' ||
+              url.matches('^https://.*') ||
+              url.matches('^http://.*') ||
+              url.matches('^data:image/.*'));
+    }
+
+    function isOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             (data[field] is string &&
+              data[field].size() >= minLen &&
+              data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) ||
+             (data[field] is number &&
+              data[field] >= minVal &&
+              data[field] <= maxVal);
+    }
+
+    function isOptionalList(data, field, maxSize) {
+      return !(field in data) ||
+             (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function pairId(uidA, uidB) {
+      return uidA < uidB ? uidA + '_' + uidB : uidB + '_' + uidA;
+    }
+
+    function isFriend(ownerUid) {
+      return ownerUid is string &&
+             exists(/databases/$(database)/documents/friendships/$(pairId(request.auth.uid, ownerUid)));
+    }
+
+    function isBlockedBetween(uidA, uidB) {
+      return exists(/databases/$(database)/documents/blocks/$('block_' + uidA + '_' + uidB)) ||
+             exists(/databases/$(database)/documents/blocks/$('block_' + uidB + '_' + uidA));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['username']) &&
+             hasOnlyAllowedFields([
+               'username', 'email', 'showEmail', 'bio', 'avatarUrl', 'avatarPosition',
+               'firstName', 'lastName', 'title', 'weight', 'height', 'startYear',
+               'gender', 'benchPress', 'squat', 'deadlift', 'gyms', 'daysPlan',
+               'supplements', 'workoutNames', 'exerciseNames', 'trainingSystem',
+               'wheelGroups', 'exerciseCatalog', 'handles', 'enableHandleStep',
+               'theme', 'accent', 'measurementSystem', 'language', 'dateFormat',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.username is string &&
+             data.username.size() >= 3 &&
+             data.username.size() <= 40 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120 && (data.email == '' || isValidEmail(data.email)))) &&
+             isOptionalBool(data, 'showEmail') &&
+             isOptionalString(data, 'bio', 0, 2000) &&
+             (!('avatarUrl' in data) || isValidAvatarUrl(data.avatarUrl)) &&
+             isOptionalNumber(data, 'avatarPosition', 0, 100) &&
+             isOptionalString(data, 'firstName', 0, 80) &&
+             isOptionalString(data, 'lastName', 0, 80) &&
+             isOptionalString(data, 'title', 0, 80) &&
+             isOptionalString(data, 'weight', 0, 20) &&
+             isOptionalString(data, 'height', 0, 20) &&
+             isOptionalString(data, 'startYear', 0, 20) &&
+             isOptionalString(data, 'gender', 0, 30) &&
+             isOptionalString(data, 'benchPress', 0, 20) &&
+             isOptionalString(data, 'squat', 0, 20) &&
+             isOptionalString(data, 'deadlift', 0, 20) &&
+             isOptionalList(data, 'gyms', 50) &&
+             isOptionalList(data, 'daysPlan', 7) &&
+             isOptionalList(data, 'supplements', 100) &&
+             isOptionalList(data, 'workoutNames', 100) &&
+             isOptionalList(data, 'exerciseNames', 500) &&
+             isOptionalString(data, 'trainingSystem', 0, 100) &&
+             isOptionalList(data, 'wheelGroups', 50) &&
+             isOptionalList(data, 'exerciseCatalog', 500) &&
+             isOptionalList(data, 'handles', 100) &&
+             isOptionalBool(data, 'enableHandleStep') &&
+             (!('theme' in data) || data.theme in ['light', 'dark', 'system']) &&
+             (!('accent' in data) || data.accent in ['blue', 'green', 'purple', 'orange', 'pink', 'cyan', 'red']) &&
+             (!('measurementSystem' in data) || data.measurementSystem in ['metric', 'imperial']) &&
+             (!('language' in data) || data.language in ['en', 'ru', 'uk', 'fr', 'nl', 'de']) &&
+             (!('dateFormat' in data) || data.dateFormat in [
+               'dd.mm.yyyy', 'dd/mm/yyyy', 'mm/dd/yyyy', 'mm.dd.yyyy',
+               'dd.mm.yy', 'dd/mm/yy', 'mm/dd/yy', 'mm.dd.yy'
+             ]) &&
+             isOptionalString(data, 'createdAt', 0, 64) &&
+             isOptionalString(data, 'updatedAt', 0, 64);
+    }
+
+    function isValidFitnessSync(data, userId) {
+      return hasRequiredFields([
+               'schemaVersion', 'userId', 'workedOutToday', 'lastWorkoutDate',
+               'lastWorkoutType', 'lastWorkoutDurationMin', 'workoutsLast7Days',
+               'workoutsLast30Days', 'totalWorkouts', 'bodyWeight', 'recentFocus', 'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'schemaVersion', 'userId', 'workedOutToday', 'lastWorkoutDate',
+               'lastWorkoutType', 'lastWorkoutDurationMin', 'workoutsLast7Days',
+               'workoutsLast30Days', 'totalWorkouts', 'bodyWeight', 'recentFocus', 'updatedAt'
+             ]) &&
+             data.schemaVersion is number && data.schemaVersion == 1 &&
+             data.userId is string && data.userId == userId &&
+             data.workedOutToday is bool &&
+             (data.lastWorkoutDate == null || (data.lastWorkoutDate is string && data.lastWorkoutDate.size() <= 64)) &&
+             data.lastWorkoutType is string && data.lastWorkoutType.size() <= 120 &&
+             data.lastWorkoutDurationMin is number && data.lastWorkoutDurationMin >= 0 && data.lastWorkoutDurationMin <= 1440 &&
+             data.workoutsLast7Days is number && data.workoutsLast7Days >= 0 && data.workoutsLast7Days <= 1000 &&
+             data.workoutsLast30Days is number && data.workoutsLast30Days >= 0 && data.workoutsLast30Days <= 5000 &&
+             data.totalWorkouts is number && data.totalWorkouts >= 0 && data.totalWorkouts <= 100000 &&
+             data.bodyWeight is string && data.bodyWeight.size() <= 20 &&
+             data.recentFocus is list && data.recentFocus.size() <= 20 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidLooksmaxSync(data, userId) {
+      return hasRequiredFields(['userId']) &&
+             hasOnlyAllowedFields([
+               'schemaVersion', 'userId', 'routineCompletedToday',
+               'completionRatePercent', 'currentStreakDays', 'activeFocusTags', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             isOptionalNumber(data, 'schemaVersion', 1, 100) &&
+             isOptionalBool(data, 'routineCompletedToday') &&
+             isOptionalNumber(data, 'completionRatePercent', 0, 100) &&
+             isOptionalNumber(data, 'currentStreakDays', 0, 100000) &&
+             isOptionalList(data, 'activeFocusTags', 20) &&
+             isOptionalString(data, 'updatedAt', 0, 64);
+    }
+
+    function isValidWorkout(data) {
+      return hasRequiredFields(['userId', 'date']) &&
+             hasOnlyAllowedFields([
+               'userId', 'date', 'startTime', 'endTime', 'type', 'duration',
+               'bodyWeight', 'supplements', 'notes', 'exercises', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.date is string && data.date.size() > 0 && data.date.size() <= 64 &&
+             isOptionalString(data, 'startTime', 0, 16) &&
+             isOptionalString(data, 'endTime', 0, 16) &&
+             isOptionalString(data, 'type', 0, 120) &&
+             isOptionalString(data, 'duration', 0, 20) &&
+             isOptionalString(data, 'bodyWeight', 0, 20) &&
+             isOptionalList(data, 'supplements', 100) &&
+             isOptionalString(data, 'notes', 0, 5000) &&
+             isOptionalList(data, 'exercises', 100) &&
+             isOptionalString(data, 'createdAt', 0, 64) &&
+             isOptionalString(data, 'updatedAt', 0, 64);
+    }
+
+    function isValidFriendRequest(data) {
+      return hasRequiredFields(['fromId', 'toId', 'status', 'timestamp']) &&
+             hasOnlyAllowedFields(['fromId', 'toId', 'status', 'timestamp']) &&
+             data.fromId is string && data.fromId.size() > 0 && data.fromId.size() <= 128 &&
+             data.toId is string && data.toId.size() > 0 && data.toId.size() <= 128 &&
+             data.fromId != data.toId &&
+             data.status in ['pending', 'accepted', 'rejected'] &&
+             data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 64;
+    }
+
+    function isValidFriendship(data) {
+      return hasRequiredFields(['users', 'uid1', 'uid2', 'since']) &&
+             hasOnlyAllowedFields(['users', 'uid1', 'uid2', 'since']) &&
+             data.users is list && data.users.size() == 2 &&
+             data.uid1 is string && data.uid1.size() > 0 && data.uid1.size() <= 128 &&
+             data.uid2 is string && data.uid2.size() > 0 && data.uid2.size() <= 128 &&
+             data.uid1 != data.uid2 &&
+             data.uid1 in data.users &&
+             data.uid2 in data.users &&
+             data.since is string && data.since.size() > 0 && data.since.size() <= 64;
+    }
+
+    function isValidBlock(data, blockId) {
+      return hasRequiredFields(['blockerId', 'blockedId', 'timestamp']) &&
+             hasOnlyAllowedFields(['blockerId', 'blockedId', 'timestamp']) &&
+             data.blockerId is string && data.blockerId == request.auth.uid &&
+             data.blockedId is string && data.blockedId.size() > 0 && data.blockedId.size() <= 128 &&
+             data.blockedId != data.blockerId &&
+             data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 64 &&
+             blockId == 'block_' + data.blockerId + '_' + data.blockedId;
+    }
+
+    function isValidLooksmaxRoutine(data) {
+      return hasRequiredFields(['userId', 'title', 'category']) &&
+             hasOnlyAllowedFields([
+               'id', 'userId', 'title', 'category', 'timeOfDay',
+               'reminderTime', 'enabled', 'order', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
+             data.category is string && data.category.size() > 0 && data.category.size() <= 40 &&
+             isOptionalString(data, 'timeOfDay', 1, 30) &&
+             isOptionalString(data, 'reminderTime', 0, 16) &&
+             isOptionalBool(data, 'enabled') &&
+             isOptionalNumber(data, 'order', 0, 10000) &&
+             isOptionalString(data, 'id', 1, 128) &&
+             isOptionalString(data, 'createdAt', 0, 64) &&
+             isOptionalString(data, 'updatedAt', 0, 64);
+    }
+
+    function isValidLooksmaxLog(data) {
+      return hasRequiredFields(['userId', 'date']) &&
+             hasOnlyAllowedFields([
+               'id', 'userId', 'date', 'completedRoutineIds', 'waterLiters',
+               'sleepHours', 'appealScore', 'notes', 'gymSyncedDone', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.date is string && data.date.size() >= 8 && data.date.size() <= 32 &&
+             isOptionalList(data, 'completedRoutineIds', 200) &&
+             isOptionalNumber(data, 'waterLiters', 0, 30) &&
+             isOptionalNumber(data, 'sleepHours', 0, 24) &&
+             isOptionalNumber(data, 'appealScore', 0, 10) &&
+             isOptionalString(data, 'notes', 0, 2000) &&
+             isOptionalBool(data, 'gymSyncedDone') &&
+             isOptionalString(data, 'id', 1, 128) &&
+             isOptionalString(data, 'createdAt', 0, 64) &&
+             isOptionalString(data, 'updatedAt', 0, 64);
+    }
+
+    function isValidLooksmaxGoal(data) {
+      return hasRequiredFields(['userId', 'title']) &&
+             hasOnlyAllowedFields([
+               'id', 'userId', 'category', 'title', 'targetDate',
+               'status', 'notes', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 160 &&
+             isOptionalString(data, 'category', 1, 40) &&
+             isOptionalString(data, 'targetDate', 0, 64) &&
+             (!('status' in data) || data.status in ['active', 'paused', 'completed']) &&
+             isOptionalString(data, 'notes', 0, 2000) &&
+             isOptionalString(data, 'id', 1, 128) &&
+             isOptionalString(data, 'createdAt', 0, 64) &&
+             isOptionalString(data, 'updatedAt', 0, 64);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
     // USERS COLLECTION
+    // Authenticated read required for username availability lookup and social search/profiles.
     match /users/{userId} {
-      // Anyone logged in can read checking for usernames
-      allow read: if request.auth != null;
-      // Only the account owner can create or update their own profile document
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) &&
+                       isValidUser(request.resource.data) &&
+                       isCreatedAtPreserved();
+      allow delete: if isOwner(userId);
+
+      // CROSS-APP COMPANION SYNC SUBCOLLECTION
+      match /companionSync/{docId} {
+        allow read: if isOwner(userId) && docId in ['fitness', 'looksmax'];
+        allow create, update: if isOwner(userId) && (
+          (docId == 'fitness' && isValidFitnessSync(request.resource.data, userId)) ||
+          (docId == 'looksmax' && isValidLooksmaxSync(request.resource.data, userId))
+        );
+        allow delete: if isOwner(userId) && docId in ['fitness', 'looksmax'];
+      }
     }
-    
+
     // WORKOUTS COLLECTION
+    // Owner can read/write; confirmed non-blocked friends can read on profile view.
     match /workouts/{workoutId} {
-      // Users can only read their own workouts (and friends in the future)
-      allow read: if request.auth != null && (resource.data.userId == request.auth.uid);
-      // Users can only create workouts mapped to their own uid
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      // Users can only update or delete their own workouts
-      allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid ||
+        (isFriend(resource.data.userId) && !isBlockedBetween(request.auth.uid, resource.data.userId))
+      );
+      allow create: if isAuthenticated() &&
+                       isValidWorkout(request.resource.data) &&
+                       request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                       resource.data.userId == request.auth.uid &&
+                       isValidWorkout(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['userId']) &&
+                       isCreatedAtPreserved();
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
     }
-    
+
+    // FRIEND REQUESTS COLLECTION
+    match /friend_requests/{reqId} {
+      allow read: if isAuthenticated() && (
+        resource.data.fromId == request.auth.uid ||
+        resource.data.toId == request.auth.uid
+      );
+      allow create: if isAuthenticated() &&
+                       isValidFriendRequest(request.resource.data) &&
+                       request.resource.data.fromId == request.auth.uid &&
+                       request.resource.data.status == 'pending' &&
+                       reqId == pairId(request.resource.data.fromId, request.resource.data.toId) &&
+                       !isBlockedBetween(request.resource.data.fromId, request.resource.data.toId);
+      allow update: if isAuthenticated() &&
+                       isValidFriendRequest(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['fromId', 'toId']) &&
+                       (
+                         (resource.data.fromId == request.auth.uid &&
+                          resource.data.status == 'pending' &&
+                          request.resource.data.status == 'pending') ||
+                         (resource.data.toId == request.auth.uid &&
+                          resource.data.status == 'pending' &&
+                          request.resource.data.status in ['pending', 'accepted', 'rejected'])
+                       );
+      allow delete: if isAuthenticated() && (
+        resource.data.fromId == request.auth.uid ||
+        resource.data.toId == request.auth.uid
+      );
+    }
+
+    // FRIENDSHIPS COLLECTION
+    match /friendships/{friendshipId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.users;
+      allow create: if isAuthenticated() &&
+                       isValidFriendship(request.resource.data) &&
+                       request.auth.uid in request.resource.data.users &&
+                       friendshipId == pairId(request.resource.data.uid1, request.resource.data.uid2) &&
+                       !isBlockedBetween(request.resource.data.uid1, request.resource.data.uid2) &&
+                       exists(/databases/$(database)/documents/friend_requests/$(friendshipId)) &&
+                       get(/databases/$(database)/documents/friend_requests/$(friendshipId)).data.toId == request.auth.uid &&
+                       get(/databases/$(database)/documents/friend_requests/$(friendshipId)).data.status == 'pending';
+      allow update: if isAuthenticated() &&
+                       request.auth.uid in resource.data.users &&
+                       isValidFriendship(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['users', 'uid1', 'uid2', 'since']);
+      allow delete: if isAuthenticated() && request.auth.uid in resource.data.users;
+    }
+
+    // BLOCKS COLLECTION
+    match /blocks/{blockId} {
+      allow read: if isAuthenticated() && (
+        resource.data.blockerId == request.auth.uid ||
+        resource.data.blockedId == request.auth.uid
+      );
+      allow create: if isAuthenticated() && isValidBlock(request.resource.data, blockId);
+      allow update: if isAuthenticated() &&
+                       resource.data.blockerId == request.auth.uid &&
+                       isValidBlock(request.resource.data, blockId) &&
+                       areImmutableFieldsUnchanged(['blockerId', 'blockedId']);
+      allow delete: if isAuthenticated() && resource.data.blockerId == request.auth.uid;
+    }
+
+    // LOOKSMAX ROUTINES COLLECTION (Owner-only)
+    match /looksmax_routines/{routineId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+                       isValidLooksmaxRoutine(request.resource.data) &&
+                       request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                       resource.data.userId == request.auth.uid &&
+                       isValidLooksmaxRoutine(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['userId']) &&
+                       isCreatedAtPreserved();
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // LOOKSMAX LOGS COLLECTION (Owner-only)
+    match /looksmax_logs/{logId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+                       isValidLooksmaxLog(request.resource.data) &&
+                       request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                       resource.data.userId == request.auth.uid &&
+                       isValidLooksmaxLog(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['userId']) &&
+                       isCreatedAtPreserved();
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // LOOKSMAX GOALS COLLECTION (Owner-only)
+    match /looksmax_goals/{goalId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+                       isValidLooksmaxGoal(request.resource.data) &&
+                       request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                       resource.data.userId == request.auth.uid &&
+                       isValidLooksmaxGoal(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['userId']) &&
+                       isCreatedAtPreserved();
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // DEFAULT DENY
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
 }

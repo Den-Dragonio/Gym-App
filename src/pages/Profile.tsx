@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useWorkouts } from '../contexts/WorkoutsContext';
 import { useTranslation } from 'react-i18next';
 import { 
-    LogOut, User, Flame, Plus, Trash2, CalendarDays, 
+    LogOut, User, Flame, Plus, Trash2, CalendarDays, Download,
     Users, Edit3, MapPin, Globe, CheckCircle, ShieldBan, AlertTriangle, Dumbbell, Weight
 } from 'lucide-react';
 import { useSettings } from '../contexts/SettingsContext';
@@ -15,6 +15,7 @@ import { updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 
 import { ProgressChart } from '../components/ProgressChart';
 import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { calculateTotalTonnage, formatTonnage } from '../utils/workoutStats';
+import { canTriggerPwaInstall, subscribePwaInstall, triggerPwaInstall } from '../utils/pwaInstall';
 
 const TITLE_OPTIONS = [
   'Coach',
@@ -59,16 +60,25 @@ export const Profile = () => {
   const [friendsCount, setFriendsCount] = useState(0);
 
   useEffect(() => {
-    if (!targetUid) return;
+    if (!targetUid || !isOwner) {
+      setFriendsCount(0);
+      return;
+    }
     const q = query(
       collection(db, 'friendships'),
       where('users', 'array-contains', targetUid)
     );
-    const unsubscribe = onSnapshot(q, (snapshot: any) => {
-      setFriendsCount(snapshot.size);
-    });
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot: any) => {
+        setFriendsCount(snapshot.size);
+      },
+      () => {
+        setFriendsCount(0);
+      }
+    );
     return () => unsubscribe();
-  }, [targetUid]);
+  }, [targetUid, isOwner]);
 
   // Fetch visited profile if not owner
   useEffect(() => {
@@ -92,6 +102,12 @@ export const Profile = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [pwaInstallReady, setPwaInstallReady] = useState(() => canTriggerPwaInstall());
+
+  useEffect(() => {
+    setPwaInstallReady(canTriggerPwaInstall());
+    return subscribePwaInstall(() => setPwaInstallReady(canTriggerPwaInstall()));
+  }, []);
 
   useEffect(() => {
     if (!showDeleteModal) return;
@@ -1132,7 +1148,28 @@ export const Profile = () => {
       )}
 
       {isOwner && (
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '0.25rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginTop: '0.25rem' }}>
+          {pwaInstallReady && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => triggerPwaInstall()}
+              style={{
+                width: '100%',
+                padding: '0.85rem 1.25rem',
+                borderRadius: 'var(--radius-lg)',
+                color: 'var(--color-primary)',
+                borderColor: 'var(--color-primary)',
+                background: 'var(--color-primary-soft)',
+                fontWeight: 700,
+                fontSize: '0.95rem',
+                justifyContent: 'center',
+              }}
+            >
+              <Download size={18} />{' '}
+              {i18n.language === 'ru' ? 'Установить как приложение (PWA)' : 'Install App (PWA)'}
+            </button>
+          )}
           <button
             className="btn-secondary"
             onClick={logout}

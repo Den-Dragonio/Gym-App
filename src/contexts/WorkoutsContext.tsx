@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { syncFitnessCompanionSummary } from '../firebase/sharedEcosystem';
 import { useAuth } from './AuthContext';
 
 export interface WorkoutSetRecord {
@@ -61,6 +62,7 @@ export const WorkoutsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta);
       });
       setWorkouts(fetched);
+      void syncFitnessCompanionSummary(currentUser.uid, fetched, currentUser.weight);
     } catch (err) {
       console.error('Failed to fetch workouts:', err);
     } finally {

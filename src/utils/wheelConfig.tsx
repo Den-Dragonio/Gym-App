@@ -151,6 +151,7 @@ export const ALL_EXERCISE_DEFINITIONS: WheelExerciseConfig[] = [
   { id: 'hyperextension', name: 'Hyperextension', nameRu: 'Гиперекстензия', groups: ['back'], icon: 'up', imageUrl: exImg('hyperext') },
   { id: 'deadlift', name: 'Deadlift', nameRu: 'Становая тяга', groups: ['back', 'legs'], icon: 'flame', imageUrl: exImg('deadlift') },
   { id: 'straight_arm_pulldown', name: 'Straight Arm Pulldown', nameRu: 'Пуловер на верхнем блоке', groups: ['back'], icon: 'down', imageUrl: exImg('straight_arm_pulldown') },
+  { id: 'gravitron', name: 'Assisted Pull-Ups', nameRu: 'Гравитрон', groups: ['back'], icon: 'up', imageUrl: exImg('gravitron') },
 
   // ── Legs (12 items; first 7 in default wheel, 5 in reserve) ──
   { id: 'squat', name: 'Barbell Squat', nameRu: 'Приседания со штангой', groups: ['legs'], icon: 'footprints', imageUrl: exImg('squat') },
@@ -383,6 +384,7 @@ export const KNOWN_KEYWORD_IMAGES: { keywords: string[]; imageUrl: string; icon:
   { keywords: ['fly', 'разводк'], imageUrl: exImg('chest_fly'), icon: 'repeat' },
   { keywords: ['dip', 'брус'], imageUrl: exImg('dips'), icon: 'down' },
   { keywords: ['push up', 'push-up', 'отжимани'], imageUrl: exImg('push_ups'), icon: 'activity' },
+  { keywords: ['gravitron', 'гравитрон', 'assisted pull'], imageUrl: exImg('gravitron'), icon: 'up' },
   { keywords: ['pull up', 'pull-up', 'подтягив'], imageUrl: exImg('pull_ups'), icon: 'up' },
   { keywords: ['straight arm', 'пуловер'], imageUrl: exImg('straight_arm_pulldown'), icon: 'down' },
   { keywords: ['lat pulldown', 'верхн', 'вертикальн'], imageUrl: exImg('lat_pulldown'), icon: 'down' },
