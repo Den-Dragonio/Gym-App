@@ -10,6 +10,8 @@ import { db } from './config';
  *   and writes `users/{uid}/companionSync/looksmax`
  */
 
+export const LOOKSMAX_APP_URL = 'https://den-dragonio.github.io/looksmaxxxing/#/';
+
 export const COMPANION_COLLECTION = 'companionSync';
 export const FITNESS_SYNC_DOC = 'fitness';
 export const LOOKSMAX_SYNC_DOC = 'looksmax';

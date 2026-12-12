@@ -149,6 +149,24 @@ rules_version = '2';
 //      - createdAt: string (optional, immutable once set, <= 64 chars)
 //      - updatedAt: string (optional, <= 64 chars)
 //
+// 10. Subcollection: users/{userId}/looksmaxState/{section}
+//     Document ID: 'routines' | 'todos' | 'notes' | 'purchases' | 'subscriptions' | 'sleep' | 'preferences'
+//     Fields:
+//       - userId: string (required, immutable, == userId)
+//       - updatedAt: string (required, 1..64 chars)
+//       - items: list (optional, <= 500 items)
+//       - hair: list (optional, <= 200 items)
+//       - face: list (optional, <= 200 items)
+//       - body: list (optional, <= 200 items)
+//       - other: list (optional, <= 200 items)
+//       - visibleUids: list (optional, <= 200 items)
+//       - history: list (optional, <= 1000 items)
+//       - lastTimes: map (optional, <= 50 keys)
+//       - toastSettings: map (optional, <= 50 keys)
+//       - theme: string (optional, in ['light', 'dark', 'system'])
+//       - dateFormat: string (optional, 0..32 chars)
+//       - language: string (optional, in ['ru', 'en'])
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -218,6 +236,11 @@ service cloud.firestore {
     function isOptionalList(data, field, maxSize) {
       return !(field in data) ||
              (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isOptionalMap(data, field, maxSize) {
+      return !(field in data) ||
+             (data[field] is map && data[field].size() <= maxSize);
     }
 
     function pairId(uidA, uidB) {
@@ -435,6 +458,35 @@ service cloud.firestore {
              isOptionalString(data, 'updatedAt', 0, 64);
     }
 
+    function isValidLooksmaxSection(section) {
+      return section in [
+        'routines', 'todos', 'notes', 'purchases', 'subscriptions', 'sleep', 'preferences'
+      ];
+    }
+
+    function isValidLooksmaxStateDoc(data, userId) {
+      return hasRequiredFields(['userId', 'updatedAt']) &&
+             hasOnlyAllowedFields([
+               'userId', 'updatedAt', 'items', 'hair', 'face', 'body', 'other',
+               'visibleUids', 'history', 'lastTimes', 'theme', 'toastSettings',
+               'dateFormat', 'language'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64 &&
+             isOptionalList(data, 'items', 500) &&
+             isOptionalList(data, 'hair', 200) &&
+             isOptionalList(data, 'face', 200) &&
+             isOptionalList(data, 'body', 200) &&
+             isOptionalList(data, 'other', 200) &&
+             isOptionalList(data, 'visibleUids', 200) &&
+             isOptionalList(data, 'history', 1000) &&
+             isOptionalMap(data, 'lastTimes', 50) &&
+             isOptionalMap(data, 'toastSettings', 50) &&
+             (!('theme' in data) || (data.theme is string && data.theme in ['light', 'dark', 'system'])) &&
+             isOptionalString(data, 'dateFormat', 0, 32) &&
+             (!('language' in data) || (data.language is string && data.language in ['ru', 'en']));
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -457,6 +509,19 @@ service cloud.firestore {
           (docId == 'looksmax' && isValidLooksmaxSync(request.resource.data, userId))
         );
         allow delete: if isOwner(userId) && docId in ['fitness', 'looksmax'];
+      }
+
+      // LOOKSMAX APP STATE SUBCOLLECTION (Owner-only)
+      match /looksmaxState/{section} {
+        allow read: if isOwner(userId) && isValidLooksmaxSection(section);
+        allow create: if isOwner(userId) &&
+                         isValidLooksmaxSection(section) &&
+                         isValidLooksmaxStateDoc(request.resource.data, userId);
+        allow update: if isOwner(userId) &&
+                         isValidLooksmaxSection(section) &&
+                         isValidLooksmaxStateDoc(request.resource.data, userId) &&
+                         areImmutableFieldsUnchanged(['userId']);
+        allow delete: if isOwner(userId) && isValidLooksmaxSection(section);
       }
     }
 

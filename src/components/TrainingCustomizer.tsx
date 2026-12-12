@@ -6,6 +6,7 @@ import {
   Check,
   Disc,
   Dumbbell,
+  ExternalLink,
   GripHorizontal,
   GripVertical,
   Layers,
@@ -35,6 +36,7 @@ import {
   validateEnglishFitnessName,
 } from '../utils/wheelConfig';
 import { updateUserProfile } from '../firebase/db';
+import { LOOKSMAX_APP_URL } from '../firebase/sharedEcosystem';
 import { useAuth } from '../contexts/AuthContext';
 import './TrainingCustomizer.css';
 
@@ -1434,6 +1436,29 @@ export const TrainingCustomizer: React.FC = () => {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Companion App Switcher (Shared Firebase Auth / Sync) */}
+      <div className="tc-companion-row">
+        <div className="tc-companion-info">
+          <div className="tc-companion-title">
+            {isRu ? 'Looksmax (Уход и внешность)' : 'Looksmax (Self-Care & Routine)'}
+          </div>
+          <p className="tc-companion-sub">
+            {isRu
+              ? 'Быстрый переход к трекеру ухода и привычек с общим аккаунтом.'
+              : 'Quick access to your self-care & habits tracker sharing this account.'}
+          </p>
+        </div>
+        <a
+          href={LOOKSMAX_APP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="tc-companion-link"
+        >
+          <span>{isRu ? 'Открыть Looksmax' : 'Open Looksmax'}</span>
+          <ExternalLink size={15} strokeWidth={1.75} aria-hidden="true" />
+        </a>
       </div>
 
       {/* Touch/Pointer Drag Floating Preview */}

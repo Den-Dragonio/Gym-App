@@ -816,6 +816,57 @@
   white-space: nowrap;
 }
 
+/* Companion App Switcher Row */
+.tc-companion-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-input);
+}
+
+.tc-companion-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.tc-companion-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.tc-companion-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
+
+.tc-companion-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.58rem 1.05rem;
+  border-radius: 10px;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.tc-companion-link:hover {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
 @media (max-width: 780px) {
   .tc-card {
     padding: 0.65rem;
@@ -925,5 +976,14 @@
   .tc-day-pill {
     font-size: 0.72rem;
     padding: 0.45rem 0.1rem;
+  }
+
+  .tc-companion-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tc-companion-link {
+    justify-content: center;
   }
 }
